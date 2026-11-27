@@ -1,0 +1,95 @@
+name: Blacksmith - sync with official Calibre-Web
+
+# Every night: merge janeczku/calibre-web master into this fork, run the plugboard
+# tests, push, and rebuild the Docker image. If the merge conflicts or the tests
+# fail, nothing is pushed and an issue is opened instead.
+
+on:
+  schedule:
+    - cron: '17 7 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+  packages: write
+
+concurrency:
+  group: sync-upstream
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    outputs:
+      updated: ${{ steps.merge.outputs.updated }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: master
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - id: merge
+        run: |
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git remote add upstream https://github.com/janeczku/calibre-web.git
+          git fetch --no-tags upstream master
+          if git merge-base --is-ancestor upstream/master HEAD; then
+            echo "Already up to date with upstream."
+            echo "updated=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if ! git merge --no-edit upstream/master -m "Merge upstream Calibre-Web $(git rev-parse --short upstream/master)"; then
+            git diff --name-only --diff-filter=U > conflicts.txt
+            git merge --abort
+            echo "conflict=true" >> "$GITHUB_OUTPUT"
+            exit 1
+          fi
+          echo "updated=true" >> "$GITHUB_OUTPUT"
+
+      - name: Check the plugboard hook survived the merge
+        if: steps.merge.outputs.updated == 'true'
+        run: |
+          grep -q 'apply_email_plugboard(self.book_id' cps/tasks/mail.py || {
+            echo "::error::cps/tasks/mail.py no longer calls apply_email_plugboard"; exit 1; }
+
+      - name: Test
+        if: steps.merge.outputs.updated == 'true'
+        run: |
+          pip install -r requirements.txt pytest
+          python -m pytest -q cps/blacksmith/tests
+          python -m py_compile cps/tasks/mail.py cps/blacksmith/plugboard.py
+
+      - name: Push
+        if: steps.merge.outputs.updated == 'true'
+        run: git push origin HEAD:master
+
+      - name: Open an issue on failure
+        if: failure()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          title="Upstream Calibre-Web sync needs attention"
+          if gh issue list --state open --search "in:title \"$title\"" --json number --jq '.[0].number' | grep -q .; then
+            exit 0
+          fi
+          {
+            echo "The nightly merge of janeczku/calibre-web into this fork didn't go through, so nothing was pushed and your running image is unchanged."
+            echo
+            if [ -s conflicts.txt ]; then echo "Merge conflicts in:"; sed 's/^/- `/; s/$/`/' conflicts.txt; echo; fi
+            echo "Run log: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+            echo
+            echo "To fix by hand: \`git fetch https://github.com/janeczku/calibre-web master && git merge FETCH_HEAD\`, resolve, push."
+          } > body.md
+          gh issue create --title "$title" --body-file body.md
+
+  build:
+    needs: sync
+    if: needs.sync.outputs.updated == 'true'
+    uses: ./.github/workflows/blacksmith-docker.yml
+    permissions:
+      contents: read
+      packages: write

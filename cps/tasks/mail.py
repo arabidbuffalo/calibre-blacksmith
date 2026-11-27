@@ -37,6 +37,7 @@ from flask_babel import lazy_gettext as N_
 from cps.services.worker import CalibreTask
 from cps.services import gmail
 from cps.embed_helper import do_calibre_export
+from cps.blacksmith.plugboard import apply_email_plugboard
 from cps import logger, config
 from cps import gdriveutils
 from cps.string_helper import strip_whitespaces
@@ -151,6 +152,7 @@ class TaskEmail(CalibreTask):
         message.set_content(self.text.encode('UTF-8'), "text", "plain")
         if self.attachment:
             data = self._get_attachment(self.filepath, self.attachment)
+            data = apply_email_plugboard(self.book_id, os.path.splitext(self.attachment)[1][1:], data)
             if data:
                 # Set mimetype
                 content_type, encoding = mimetypes.guess_type(self.attachment)

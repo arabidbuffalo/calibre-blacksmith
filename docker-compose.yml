@@ -1,0 +1,16 @@
+# Example for a NAS. Replace <your-github-username> and the two host paths.
+services:
+  calibre-blacksmith:
+    image: ghcr.io/<your-github-username>/calibre-blacksmith:latest
+    # or :latest-calibre to include calibre (format conversion, covers, MOBI, template functions)
+    container_name: calibre-blacksmith
+    environment:
+      - PUID=1000          # user/group that owns your library folder on the NAS
+      - PGID=1000
+      - TZ=America/Chicago
+    volumes:
+      - /volume1/docker/calibre-blacksmith:/config   # settings (app.db), logs
+      - /volume1/books/Calibre Library:/books        # folder that contains metadata.db
+    ports:
+      - 8083:8083
+    restart: unless-stopped
