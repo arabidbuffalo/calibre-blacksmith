@@ -157,6 +157,10 @@ def load_book_fields(conn, book_id):
         'publisher': publishers[0] if publishers else '',
         'tags': ', '.join(tags),
         'comments': comments[0] if comments else '',
+        # for raw_field()/$$field in program: templates
+        '_raw_title': book['title'] or '',
+        '_raw_series': series_name or 'None',
+        '_raw_series_index': str(float(book['series_index'] or 0)) if series_name else 'None',
     }
 
 
@@ -199,8 +203,16 @@ def _format_field(value, format_spec):
 
 
 def evaluate_template(template, fields):
-    if template.startswith(('program:', 'python:')):
-        raise Unsupported("program/python template")
+    if template.startswith('program:'):
+        from .template_program import run_program, Unsupported as ProgramUnsupported, TemplateError
+        try:
+            return run_program(template[len('program:'):], fields)
+        except ProgramUnsupported as ex:
+            raise Unsupported("program template using %s" % ex)
+        except (TemplateError, re.error, ValueError, ZeroDivisionError, IndexError) as ex:
+            raise Unsupported("program template that failed to evaluate (%s)" % ex)
+    if template.startswith('python:'):
+        raise Unsupported("python: template")
     out = []
     for literal, field_name, format_spec, conversion in string.Formatter().parse(template):
         out.append(literal)
@@ -209,7 +221,7 @@ def evaluate_template(template, fields):
         if conversion:
             raise Unsupported("conversion")
         key = field_name.strip().lower()
-        if key not in fields:
+        if key not in fields or key.startswith('_raw_'):
             raise Unsupported("field %r" % field_name)
         out.append(_format_field(fields[key], format_spec or ''))
     ans = _compress_spaces.sub(' ', ''.join(out))

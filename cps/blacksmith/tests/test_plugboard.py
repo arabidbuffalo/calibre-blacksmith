@@ -135,7 +135,7 @@ def test_evaluate_template(template, fields, expected):
 
 
 @pytest.mark.parametrize('template', [
-    "program: field('title')", "{title:uppercase()}", "{title:'uppercase($)'}", '{#mycolumn}', '{title!r}',
+    "program: for x in 'a,b': x rof", "{title:uppercase()}", "{title:'uppercase($)'}", '{#mycolumn}', '{title!r}',
 ])
 def test_unsupported_templates(template):
     with pytest.raises(pb.Unsupported):

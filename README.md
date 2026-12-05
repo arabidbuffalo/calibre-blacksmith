@@ -86,13 +86,31 @@ computer that can open the library:
 `{series_index:| #|: }` only prints ` #3: ` when the book has a series, so books without one get the plain title.
 Changes take effect immediately.
 
+calibre's `program:` mode works too. This one gives `Harry Potter (Book 06): Harry Potter and the Half-Blood Prince`,
+keeps titles that already end in a number or Roman numeral (`Rocky IV`) as they are, and leaves books without a
+series alone:
+
+```
+program:
+    if $series == '' then
+        $title
+    else
+        if contains($title, '(^|[^a-z0-9])(I|II|III|IV|V|VI|VII|VIII|IX|X|XI|XII|XIII|XIV|XV|XVI|XVII|XVIII|XIX|XX|[0-9]+)[ ]*$', 'yes', '') then
+            $title
+        else
+            strcat($series, ' (Book ', format_number($series_index, '{0:0>2.0f}'), '): ', $title)
+        fi
+    fi
+```
+
 <details>
 <summary>What works with and without calibre</summary>
 
 | | `:latest` (no calibre) | `:latest-calibre` |
 |---|---|---|
-| EPUB with basic templates (`{field}`, `{field:fmt\|prefix\|suffix}`) | ✅ | ✅ |
-| Template functions, `program:` mode, custom columns `#col` | ❌ sent unchanged, logged | ✅ |
+| Basic templates (`{field}`, `{field:fmt\|prefix\|suffix}`) | ✅ | ✅ |
+| `program:` templates: `if/elif/else`, variables, `&&` `\|\|` `!`, comparisons, arithmetic, and `strcat`, `contains`, `test`, `ifempty`, `re`, `format_number`, `switch`, `list_item`, `substr`, `shorten`, `uppercase`, `lowercase` and more | ✅ | ✅ |
+| `for` loops, `def`, stored templates, `python:` templates, custom columns `#col`, other functions | ❌ sent unchanged, logged | ✅ |
 | MOBI / AZW3 file contents | ❌ only the attachment name changes | ✅ |
 | Format conversion, embedding covers | ❌ | ✅ |
 
