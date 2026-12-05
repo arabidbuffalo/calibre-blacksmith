@@ -1,16 +1,28 @@
-# Example for a NAS. Replace <your-github-username> and the two host paths.
+# Calibre-Blacksmith on a NAS
+#
+# Before starting, change the three lines marked  <-- CHANGE
+# Then:  docker compose up -d     (or paste this into Synology Container Manager > Project,
+#                                   QNAP Container Station > Applications, Unraid Compose, Portainer Stacks)
+# Open:  http://<nas-ip>:8083      first login: admin / admin123  (change it!)
+# In Admin > Edit Calibre Database Configuration, set the library location to:  /books
+
 services:
   calibre-blacksmith:
-    image: ghcr.io/<your-github-username>/calibre-blacksmith:latest
-    # or :latest-calibre to include calibre (format conversion, covers, MOBI, template functions)
+    image: ghcr.io/arabidbuffalo/calibre-blacksmith:latest
+    # Use :latest-calibre instead if you also want format conversion / cover embedding.
     container_name: calibre-blacksmith
     environment:
-      - PUID=1000          # user/group that owns your library folder on the NAS
-      - PGID=1000
+      - PUID=1026            # <-- CHANGE: user that owns your library folder (run `id yourname` on the NAS)
+      - PGID=100             # <-- CHANGE: that user's group
       - TZ=America/Chicago
     volumes:
-      - /volume1/docker/calibre-blacksmith:/config   # settings (app.db), logs
-      - /volume1/books/Calibre Library:/books        # folder that contains metadata.db
+      # Settings, users, Kindle addresses, logs. Any empty folder on the NAS.
+      - /volume1/docker/calibre-blacksmith:/config
+      # <-- CHANGE: the folder that contains metadata.db (your calibre library)
+      # :ro = read-only. Browsing, reading, downloading and sending to Kindle all work.
+      # Editing metadata, uploading books and converting formats need write access:
+      # remove ":ro" if you ever want those.
+      - "/volume1/books/Calibre Library:/books:ro"
     ports:
-      - 8083:8083
+      - "8083:8083"
     restart: unless-stopped

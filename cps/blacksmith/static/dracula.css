@@ -1,0 +1,331 @@
+/*
+ * Calibre-Blacksmith: Dracula theme for calibre-web's standard templates.
+ * Palette and roles follow https://draculatheme.com/spec (Dracula Classic):
+ *   background #282A36, current line #6272A4 (opaque highlight #353747), selection #44475A,
+ *   foreground #F8F8F2, comment #6272A4, red #FF5555, orange #FFB86C, yellow #F1FA8C,
+ *   green #50FA7B, cyan #8BE9FD, purple #BD93F9, pink #FF79C6.
+ * Loaded after calibre-web's CSS with Bootstrap's data-bs-theme="dark", so it only
+ * needs to override what calibre-web hard-codes.
+ */
+
+:root,
+[data-bs-theme="dark"] {
+  --dr-bg: #282A36;
+  --dr-bg-dark: #21222C;     /* panels/navbar, a step darker than background */
+  --dr-bg-darker: #191A21;
+  --dr-line: #353747;        /* opaque "current line" highlight */
+  --dr-selection: #44475A;
+  --dr-fg: #F8F8F2;
+  --dr-comment: #6272A4;
+  --dr-red: #FF5555;
+  --dr-orange: #FFB86C;
+  --dr-yellow: #F1FA8C;
+  --dr-green: #50FA7B;
+  --dr-cyan: #8BE9FD;
+  --dr-purple: #BD93F9;
+  --dr-pink: #FF79C6;
+
+  --bs-body-bg: var(--dr-bg);
+  --bs-body-bg-rgb: 40, 42, 54;
+  --bs-body-color: var(--dr-fg);
+  --bs-body-color-rgb: 248, 248, 242;
+  --bs-emphasis-color: #FFFFFF;
+  --bs-secondary-color: #A9B1D6;
+  --bs-secondary-bg: var(--dr-selection);
+  --bs-tertiary-color: var(--dr-comment);
+  --bs-tertiary-bg: var(--dr-bg-dark);
+  --bs-tertiary-bg-rgb: 33, 34, 44;
+  --bs-border-color: var(--dr-selection);
+  --bs-border-color-translucent: rgba(98, 114, 164, 0.35);
+  --bs-heading-color: var(--dr-fg);
+  --bs-link-color: var(--dr-cyan);
+  --bs-link-color-rgb: 139, 233, 253;
+  --bs-link-hover-color: var(--dr-pink);
+  --bs-link-hover-color-rgb: 255, 121, 198;
+  --bs-code-color: var(--dr-pink);
+  --bs-highlight-bg: var(--dr-selection);
+  --bs-highlight-color: var(--dr-fg);
+  --bs-primary: var(--dr-purple);
+  --bs-primary-rgb: 189, 147, 249;
+  --bs-success: var(--dr-green);
+  --bs-success-rgb: 80, 250, 123;
+  --bs-info: var(--dr-cyan);
+  --bs-info-rgb: 139, 233, 253;
+  --bs-warning: var(--dr-orange);
+  --bs-warning-rgb: 255, 184, 108;
+  --bs-danger: var(--dr-red);
+  --bs-danger-rgb: 255, 85, 85;
+  --bs-focus-ring-color: rgba(189, 147, 249, 0.45);
+  --bs-form-valid-color: var(--dr-green);
+  --bs-form-valid-border-color: var(--dr-green);
+  --bs-form-invalid-color: var(--dr-red);
+  --bs-form-invalid-border-color: var(--dr-red);
+  color-scheme: dark;
+}
+
+body { background-color: var(--dr-bg); color: var(--dr-fg); }
+::selection { background: var(--dr-selection); color: var(--dr-fg); }
+a { color: var(--dr-cyan); }
+a:hover, a:focus { color: var(--dr-pink); }
+h1, h2, h3, h4, h5, h6, .h1, .h2, .h3, .h4, .h5, .h6 { color: var(--dr-fg); }
+hr { border-color: var(--dr-selection); opacity: 1; }
+:focus-visible { outline: 2px solid var(--dr-purple); outline-offset: 2px; }
+
+/* ---------- navbar ---------- */
+.navbar, .navbar-default, .bg-body-tertiary {
+  background-color: var(--dr-bg-dark) !important;
+  border-color: var(--dr-bg-darker) !important;
+}
+.navbar-brand, .navbar-default .navbar-brand {
+  color: var(--dr-purple) !important;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: .5rem;
+}
+.navbar-brand::before {
+  content: "";
+  width: 32px;
+  height: 32px;
+  flex: 0 0 32px;
+  background: url("img/logo.svg") center / contain no-repeat;
+}
+.navbar-brand:hover { color: var(--dr-pink) !important; }
+.navbar .nav-link, .navbar-default .navbar-nav > li > a, #main-nav a { color: var(--dr-fg) !important; }
+.navbar .nav-link:hover, .navbar-default .navbar-nav > li > a:hover, #main-nav a:hover { color: var(--dr-pink) !important; }
+.navbar-toggler-icon { filter: invert(1); }
+.navbar-default .navbar-toggle .icon-bar { background-color: var(--dr-fg); }
+
+/* ---------- sidebar ---------- */
+.col-sm-2, #sidebar, .sidebar, #scnd-nav, .nav-pills, .well {
+  background-color: transparent;
+}
+#scnd-nav .nav-link, #scnd-nav a, .nav-pills .nav-link, .sidebar a { color: var(--dr-fg); }
+#scnd-nav .nav-link:hover, #scnd-nav a:hover, .sidebar a:hover {
+  color: var(--dr-pink); background-color: var(--dr-line);
+}
+#scnd-nav .active > a, #scnd-nav .nav-link.active, #scnd-nav li.active a,
+.nav-pills .nav-link.active, .nav-pills .show > .nav-link {
+  color: var(--dr-bg) !important; background-color: var(--dr-purple) !important;
+}
+.nav-head, .nav-head > a { color: var(--dr-comment) !important; text-transform: uppercase; letter-spacing: .04em; }
+
+/* ---------- buttons ---------- */
+.btn-primary {
+  --bs-btn-color: var(--dr-bg);
+  --bs-btn-bg: var(--dr-purple);
+  --bs-btn-border-color: var(--dr-purple);
+  --bs-btn-hover-color: var(--dr-bg);
+  --bs-btn-hover-bg: var(--dr-pink);
+  --bs-btn-hover-border-color: var(--dr-pink);
+  --bs-btn-active-color: var(--dr-bg);
+  --bs-btn-active-bg: var(--dr-pink);
+  --bs-btn-active-border-color: var(--dr-pink);
+  --bs-btn-disabled-color: var(--dr-bg);
+  --bs-btn-disabled-bg: var(--dr-comment);
+  --bs-btn-disabled-border-color: var(--dr-comment);
+  --bs-btn-focus-shadow-rgb: 189, 147, 249;
+  color: var(--dr-bg); background-color: var(--dr-purple); border-color: var(--dr-purple);
+}
+.btn-default, .btn-secondary, .btn-outline-secondary, .btn-light {
+  --bs-btn-color: var(--dr-fg);
+  --bs-btn-bg: var(--dr-selection);
+  --bs-btn-border-color: var(--dr-selection);
+  --bs-btn-hover-color: var(--dr-fg);
+  --bs-btn-hover-bg: var(--dr-comment);
+  --bs-btn-hover-border-color: var(--dr-comment);
+  --bs-btn-active-color: var(--dr-fg);
+  --bs-btn-active-bg: var(--dr-comment);
+  --bs-btn-active-border-color: var(--dr-comment);
+  color: var(--dr-fg); background-color: var(--dr-selection); border-color: var(--dr-selection);
+}
+.btn-default:hover, .btn-secondary:hover, .btn-outline-secondary:hover { background-color: var(--dr-comment); color: var(--dr-fg); }
+.btn-default a, .btn-default a:hover { color: var(--dr-fg); }
+.btn-success { --bs-btn-color: var(--dr-bg); --bs-btn-bg: var(--dr-green); --bs-btn-border-color: var(--dr-green);
+  --bs-btn-hover-color: var(--dr-bg); --bs-btn-hover-bg: #3fe068; --bs-btn-hover-border-color: #3fe068; }
+.btn-danger { --bs-btn-color: var(--dr-bg); --bs-btn-bg: var(--dr-red); --bs-btn-border-color: var(--dr-red);
+  --bs-btn-hover-color: var(--dr-bg); --bs-btn-hover-bg: #ff3b3b; --bs-btn-hover-border-color: #ff3b3b; }
+.btn-warning { --bs-btn-color: var(--dr-bg); --bs-btn-bg: var(--dr-orange); --bs-btn-border-color: var(--dr-orange);
+  --bs-btn-hover-color: var(--dr-bg); --bs-btn-hover-bg: #ffa64d; --bs-btn-hover-border-color: #ffa64d; }
+.btn-info { --bs-btn-color: var(--dr-bg); --bs-btn-bg: var(--dr-cyan); --bs-btn-border-color: var(--dr-cyan);
+  --bs-btn-hover-color: var(--dr-bg); --bs-btn-hover-bg: #6fdcf5; --bs-btn-hover-border-color: #6fdcf5; }
+
+/* ---------- forms ---------- */
+.form-control, .form-select, .input-group-text, select, textarea, input[type="text"], input[type="password"],
+input[type="email"], input[type="number"], input[type="search"], input[type="url"] {
+  background-color: var(--dr-bg-darker);
+  color: var(--dr-fg);
+  border-color: var(--dr-selection);
+}
+.form-control::placeholder { color: var(--dr-comment); opacity: 1; }
+.form-control:focus, .form-select:focus {
+  background-color: var(--dr-bg-darker);
+  color: var(--dr-fg);
+  border-color: var(--dr-purple);
+  box-shadow: 0 0 0 .2rem rgba(189, 147, 249, .3);
+}
+.form-check-input { background-color: var(--dr-bg-darker); border-color: var(--dr-comment); }
+.form-check-input:checked { background-color: var(--dr-purple); border-color: var(--dr-purple); }
+label, .form-label, .control-label { color: var(--dr-fg); }
+.form-text, .help-block, .text-muted { color: var(--dr-comment) !important; }
+
+/* ---------- panels, cards, modals, dropdowns ---------- */
+.card, .panel, .panel-default, .modal-content, .well, .list-group-item, .accordion-item,
+.popover, .toast {
+  background-color: var(--dr-bg-dark);
+  color: var(--dr-fg);
+  border-color: var(--dr-selection);
+}
+.card-header, .panel-heading, .modal-header, .modal-footer, .accordion-button {
+  background-color: var(--dr-line);
+  color: var(--dr-fg);
+  border-color: var(--dr-selection);
+}
+.accordion-button:not(.collapsed) { background-color: var(--dr-selection); color: var(--dr-purple); }
+.accordion-button::after { filter: invert(1) hue-rotate(180deg); }
+.panel-title a, .card-header a { color: var(--dr-fg); }
+.btn-close { filter: invert(1) grayscale(100%) brightness(200%); }
+.modal-backdrop.show { opacity: .7; }
+.dropdown-menu, #add-to-shelves.dropdown-menu, #remove-from-shelves.dropdown-menu {
+  --bs-dropdown-bg: var(--dr-bg-dark);
+  --bs-dropdown-color: var(--dr-fg);
+  --bs-dropdown-link-color: var(--dr-fg);
+  --bs-dropdown-link-hover-bg: var(--dr-selection);
+  --bs-dropdown-link-hover-color: var(--dr-fg);
+  --bs-dropdown-link-active-bg: var(--dr-purple);
+  --bs-dropdown-link-active-color: var(--dr-bg);
+  --bs-dropdown-border-color: var(--dr-selection);
+  --bs-dropdown-divider-bg: var(--dr-selection);
+  background-color: var(--dr-bg-dark);
+  color: var(--dr-fg);
+  border-color: var(--dr-selection);
+}
+.dropdown-menu a, .dropdown-item { color: var(--dr-fg); }
+.dropdown-menu a:hover, .dropdown-item:hover, .dropdown-item:focus { background-color: var(--dr-selection); color: var(--dr-fg); }
+
+/* ---------- tables (incl. bootstrap-table book list / user list) ---------- */
+.table {
+  --bs-table-bg: transparent;
+  --bs-table-color: var(--dr-fg);
+  --bs-table-border-color: var(--dr-selection);
+  --bs-table-striped-bg: rgba(68, 71, 90, .35);
+  --bs-table-striped-color: var(--dr-fg);
+  --bs-table-hover-bg: var(--dr-line);
+  --bs-table-hover-color: var(--dr-fg);
+  --bs-table-active-bg: var(--dr-selection);
+  color: var(--dr-fg);
+}
+.table > thead, .table thead th { background-color: var(--dr-bg-dark); color: var(--dr-purple); border-color: var(--dr-selection); }
+.fixed-table-container, .bootstrap-table .fixed-table-container .table thead th { border-color: var(--dr-selection) !important; }
+.pagination {
+  --bs-pagination-bg: var(--dr-bg-dark);
+  --bs-pagination-color: var(--dr-fg);
+  --bs-pagination-border-color: var(--dr-selection);
+  --bs-pagination-hover-bg: var(--dr-selection);
+  --bs-pagination-hover-color: var(--dr-fg);
+  --bs-pagination-hover-border-color: var(--dr-selection);
+  --bs-pagination-active-bg: var(--dr-purple);
+  --bs-pagination-active-border-color: var(--dr-purple);
+  --bs-pagination-active-color: var(--dr-bg);
+  --bs-pagination-disabled-bg: var(--dr-bg);
+  --bs-pagination-disabled-color: var(--dr-comment);
+  --bs-pagination-disabled-border-color: var(--dr-selection);
+  --bs-pagination-focus-box-shadow: 0 0 0 .2rem rgba(189, 147, 249, .3);
+}
+
+/* ---------- alerts / badges (functional colours) ---------- */
+.alert { border-width: 1px; color: var(--dr-fg); }
+.alert-success { background-color: rgba(80, 250, 123, .12); border-color: var(--dr-green); }
+.alert-danger  { background-color: rgba(255, 85, 85, .12);  border-color: var(--dr-red); }
+.alert-warning { background-color: rgba(255, 184, 108, .12); border-color: var(--dr-orange); }
+.alert-info    { background-color: rgba(139, 233, 253, .12); border-color: var(--dr-cyan); }
+.alert a { color: inherit; text-decoration: underline; }
+.badge, .label { color: var(--dr-bg); }
+.bg-primary, .label-primary, .badge.bg-primary { background-color: var(--dr-purple) !important; color: var(--dr-bg) !important; }
+.bg-success { background-color: var(--dr-green) !important; color: var(--dr-bg) !important; }
+.bg-danger, .bg-dark-danger { background-color: var(--dr-red) !important; color: var(--dr-bg) !important; }
+.bg-info { background-color: var(--dr-cyan) !important; color: var(--dr-bg) !important; }
+.bg-warning { background-color: var(--dr-orange) !important; color: var(--dr-bg) !important; }
+.text-primary { color: var(--dr-purple) !important; }
+.text-success { color: var(--dr-green) !important; }
+.text-danger { color: var(--dr-red) !important; }
+.text-warning { color: var(--dr-orange) !important; }
+.text-info { color: var(--dr-cyan) !important; }
+
+/* ---------- book grid & detail ---------- */
+.book .cover img, .cover img, .book-cover img, .img-thumbnail {
+  border-color: var(--dr-selection) !important;
+  box-shadow: 0 6px 14px -6px rgba(0, 0, 0, .8) !important;
+  background-color: var(--dr-bg-dark);
+}
+.book .meta .title, .book .title, .book-meta h2 { color: var(--dr-fg); }
+.book .meta .author, .book .meta .author a, .author-name, .author a { color: var(--dr-cyan); }
+.book .meta .series, .book .series, .series a { color: var(--dr-comment); }
+.book .meta .rating .bi-star-fill, .rating .good, .bi-star-fill { color: var(--dr-yellow); }
+.rating .bi-star, .book .meta .rating .bi-star { color: var(--dr-comment); }
+.discover h2, .discover h3, .container-fluid h2 { color: var(--dr-fg); }
+.new-books, .container-fluid .new-books, .discover { border-color: var(--dr-selection) !important; }
+.book-meta .tags a, .tags .btn, .identifiers a { color: var(--dr-fg); }
+.badge.bg-secondary, .tags .label { background-color: var(--dr-selection) !important; color: var(--dr-fg) !important; }
+.editable-empty:hover { color: var(--dr-green); }
+.book-remove:hover, .user-remove:hover { color: var(--dr-red); }
+.comments, .description { color: var(--dr-fg); }
+
+/* calibre-web hard-coded greys/whites in style.css & standard.css */
+.text-muted, .help-block, .book .meta, .meta .publishing-date, .publishers, .languages { color: var(--dr-comment); }
+.well, .upload-modal, .container-fluid .well { background-color: var(--dr-bg-dark) !important; border-color: var(--dr-selection) !important; }
+[class*="bg-light"], .bg-white { background-color: var(--dr-bg-dark) !important; color: var(--dr-fg) !important; }
+.border, .border-top, .border-bottom { border-color: var(--dr-selection) !important; }
+.progress { background-color: var(--dr-selection); }
+.progress-bar { background-color: var(--dr-purple); color: var(--dr-bg); }
+
+/* scrollbars */
+* { scrollbar-color: var(--dr-selection) var(--dr-bg-dark); }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: var(--dr-bg-dark); }
+::-webkit-scrollbar-thumb { background: var(--dr-selection); border-radius: 6px; }
+::-webkit-scrollbar-thumb:hover { background: var(--dr-comment); }
+
+/* ---------- higher-specificity fixes for calibre-web's own CSS ---------- */
+.container-fluid .book .meta .title { color: var(--dr-fg); }
+.container-fluid .book .meta .series, .container-fluid .book .meta .series a { color: var(--dr-comment); }
+.container-fluid .book .meta .author, .container-fluid .book .meta .author a { color: var(--dr-cyan); }
+.navbar .btn, .navbar .btn-outline-secondary, #query_submit {
+  background-color: var(--dr-selection); border-color: var(--dr-selection); color: var(--dr-fg);
+}
+.navbar .btn:hover, #query_submit:hover { background-color: var(--dr-purple); border-color: var(--dr-purple); color: var(--dr-bg); }
+.btn-primary:hover, .btn-primary:focus, .btn-primary:active, .btn-primary.active {
+  background-color: var(--dr-pink); border-color: var(--dr-pink); color: var(--dr-bg);
+}
+.btn-default:hover, .btn-default:focus, .btn-default:active,
+.btn-outline-secondary:hover, .btn-outline-secondary:focus, .btn-outline-secondary:active {
+  background-color: var(--dr-comment); border-color: var(--dr-comment); color: var(--dr-fg);
+}
+.bootstrap-table .btn, .fixed-table-toolbar .btn, .fixed-table-toolbar .btn-secondary, .columns .btn {
+  background-color: var(--dr-selection) !important; border-color: var(--dr-selection) !important; color: var(--dr-fg) !important;
+}
+.bootstrap-table .btn:hover, .fixed-table-toolbar .btn:hover { background-color: var(--dr-comment) !important; }
+hr, .book-meta hr, .container-fluid hr { border-color: var(--dr-selection) !important; background-color: var(--dr-selection); color: var(--dr-selection); }
+.btn-secondary, .search .btn, button[name="search"] {
+  background-color: var(--dr-selection) !important; border-color: var(--dr-selection) !important; color: var(--dr-fg) !important;
+}
+.btn-secondary:hover, .search .btn:hover, button[name="search"]:hover { background-color: var(--dr-comment) !important; border-color: var(--dr-comment) !important; }
+.config-accordion .accordion-item { background-color: var(--dr-bg-dark); border-color: var(--dr-selection); }
+.config-accordion .accordion-button { background-color: var(--dr-line); color: var(--dr-fg); border-color: var(--dr-selection); }
+.config-accordion .accordion-button:not(.collapsed) { background-color: var(--dr-selection); color: var(--dr-purple); }
+.config-accordion .accordion-body { background-color: var(--dr-bg-dark); color: var(--dr-fg); border-color: var(--dr-selection); }
+.config-accordion .accordion-button::after { filter: invert(1) hue-rotate(180deg); }
+
+/* Tom Select (advanced search, edit metadata pickers) */
+.ts-wrapper .ts-control, .ts-wrapper.single .ts-control, .ts-wrapper.multi .ts-control, .ts-control input {
+  background: var(--dr-bg-darker) !important; color: var(--dr-fg) !important; border-color: var(--dr-selection) !important;
+}
+.ts-wrapper.focus .ts-control { border-color: var(--dr-purple) !important; box-shadow: 0 0 0 .2rem rgba(189, 147, 249, .3); }
+.ts-wrapper.multi .ts-control > .item, .ts-wrapper.multi .ts-control > div {
+  background: var(--dr-purple) !important; color: var(--dr-bg) !important; border-color: var(--dr-purple) !important;
+}
+.ts-dropdown, .ts-dropdown .option, .ts-dropdown .no-results, .ts-dropdown .optgroup-header {
+  background: var(--dr-bg-dark) !important; color: var(--dr-fg) !important; border-color: var(--dr-selection) !important;
+}
+.ts-dropdown .active, .ts-dropdown .option:hover { background: var(--dr-selection) !important; color: var(--dr-fg) !important; }
+input[type="checkbox"], input[type="radio"], progress, input[type="range"] { accent-color: var(--dr-purple); }

@@ -3,3 +3,6 @@ constants.py ident export-subst
 /library export-ignore
 cps/static/css/libs/* linguist-vendored
 cps/static/js/libs/* linguist-vendored
+
+# Calibre-Blacksmith: keep our README when upstream changes theirs (sync workflow sets merge.ours.driver)
+README.md merge=ours

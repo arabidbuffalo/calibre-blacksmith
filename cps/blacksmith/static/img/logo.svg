@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <title>Calibre-Blacksmith</title>
+  <rect width="512" height="512" rx="112" fill="#282A36"/>
+  <!-- spark -->
+  <circle cx="256" cy="96" r="17" fill="#F1FA8C"/>
+  <g stroke="#FFB86C" stroke-width="10" stroke-linecap="round">
+    <line x1="256" y1="56" x2="256" y2="42"/><line x1="290" y1="70" x2="301" y2="59"/><line x1="222" y1="70" x2="211" y2="59"/>
+  </g>
+  <!-- open book -->
+  <g transform="translate(0 8)">
+  <path d="M256 160 Q186 130 98 140 L98 276 Q186 268 256 296 Z" fill="#BD93F9"/>
+  <path d="M256 160 Q326 130 414 140 L414 276 Q326 268 256 296 Z" fill="#FF79C6"/>
+  <g stroke="#282A36" stroke-opacity="0.35" stroke-width="8" stroke-linecap="round" fill="none">
+    <path d="M128 176 Q186 170 232 186"/><path d="M128 206 Q186 200 232 216"/><path d="M128 236 Q186 230 232 246"/>
+    <path d="M280 186 Q326 170 384 176"/><path d="M280 216 Q326 200 384 206"/><path d="M280 246 Q326 230 384 236"/>
+  </g>
+  </g>
+  <!-- anvil -->
+  <path transform="translate(-22 0)" d="M74 306 Q122 310 156 300 L418 300 L418 336 Q384 340 368 360 L360 390 L398 410 L398 438 L170 438 L170 410 L208 390 L200 360 Q186 342 150 338 Q100 330 74 306 Z" fill="#6272A4"/>
+</svg>

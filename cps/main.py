@@ -76,6 +76,8 @@ def main():
     app.register_blueprint(meta)
     app.register_blueprint(gdrive)
     app.register_blueprint(editbook)
+    from .blacksmith.web import blacksmith  # Calibre-Blacksmith: theme + branding
+    app.register_blueprint(blacksmith)
     if kobo_available:
         limiter.limit("3/minute", key_func=get_remote_address)(kobo)
         app.register_blueprint(kobo)

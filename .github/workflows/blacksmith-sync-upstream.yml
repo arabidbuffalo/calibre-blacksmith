@@ -35,6 +35,8 @@ jobs:
         run: |
           git config user.name  "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # README.md etc. are ours (see .gitattributes); keep our side when both changed
+          git config merge.ours.driver true
           git remote add upstream https://github.com/janeczku/calibre-web.git
           git fetch --no-tags upstream master
           if git merge-base --is-ancestor upstream/master HEAD; then
@@ -55,6 +57,8 @@ jobs:
         run: |
           grep -q 'apply_email_plugboard(self.book_id' cps/tasks/mail.py || {
             echo "::error::cps/tasks/mail.py no longer calls apply_email_plugboard"; exit 1; }
+          grep -q 'register_blueprint(blacksmith)' cps/main.py || {
+            echo "::error::cps/main.py no longer registers the blacksmith blueprint"; exit 1; }
 
       - name: Test
         if: steps.merge.outputs.updated == 'true'
