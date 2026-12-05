@@ -152,14 +152,14 @@ class TaskEmail(CalibreTask):
         message.set_content(self.text.encode('UTF-8'), "text", "plain")
         if self.attachment:
             data = self._get_attachment(self.filepath, self.attachment)
-            data = apply_email_plugboard(self.book_id, os.path.splitext(self.attachment)[1][1:], data)
+            data, attachment_name = apply_email_plugboard(self.book_id, self.attachment, data, self.recipient)
             if data:
                 # Set mimetype
                 content_type, encoding = mimetypes.guess_type(self.attachment)
                 if content_type is None or encoding is not None:
                     content_type = 'application/octet-stream'
                 main_type, sub_type = content_type.split('/', 1)
-                message.add_attachment(data, maintype=main_type, subtype=sub_type, filename=self.attachment)
+                message.add_attachment(data, maintype=main_type, subtype=sub_type, filename=attachment_name)
             else:
                 self._handleError("Attachment not found")
                 return

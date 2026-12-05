@@ -31,6 +31,11 @@ prints nothing, so the result is just the title. Some examples:
 
 Changes take effect right away. There's nothing to restart.
 
+**Why the file name matters:** Amazon's email service builds the Kindle title from the attachment's *file name*
+and ignores the title inside the EPUB (the author still comes from inside the book). So for `@kindle.com`
+addresses, Blacksmith names the attachment after the plugboard's title, which is what calibre does too. Without a
+plugboard, it uses the plain book title, so Amazon doesn't show "Title - Author" as the title.
+
 ## 2. What runs where
 
 | | Without calibre (`:latest`) | With calibre (`:latest-calibre`, or *Path to Calibre binaries* set) |

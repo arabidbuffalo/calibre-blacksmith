@@ -385,47 +385,84 @@ def apply_to_epub(data, values):
 # Entry point used by cps/tasks/mail.py
 # ---------------------------------------------------------------------------
 
-def apply_email_plugboard(book_id, book_format, data):
-    """Return the attachment bytes with the library's email plugboard applied.
+def is_for_kindle(recipient):
+    """Port of calibre.gui2.email.is_for_kindle (recipient may be a comma separated list)."""
+    if not isinstance(recipient, str):
+        return False
+    r = recipient.lower()
+    return any(d in r for d in ('@kindle.com', '@kindle.cn', '@free.kindle.com', '@free.kindle.cn'))
 
-    Never raises; returns the original data if anything goes wrong.
+
+_bad_name_chars = re.compile(r'[\x00-\x1f\x7f/\\]+')
+
+
+def kindle_attachment_name(title, extension, fallback):
+    """Amazon builds the document title from the attachment's file name and ignores the
+    title inside the EPUB, so name the attachment after the (plugboard) title, like
+    calibre does for Kindle addresses. Only path separators/control chars are removed."""
+    name = _compress_spaces.sub(' ', _bad_name_chars.sub(' ', title or '')).strip(' .')
+    if not name:
+        return fallback
+    return name[:200] + '.' + extension
+
+
+def apply_email_plugboard(book_id, attachment, data, recipient=None):
+    """Apply the library's email plugboard to an eReader attachment.
+
+    Returns (data, attachment_name). Never raises: on any problem the original
+    data/name are returned and the reason is logged.
     """
-    if not data or not book_id:
-        return data
-    fmt = (book_format or '').lower()
-    if fmt not in PLUGBOARD_EMAIL_FORMATS:
-        return data
+    if not data or not book_id or not attachment:
+        return data, attachment
+    fmt = os.path.splitext(attachment)[1][1:].lower()
+    kindle = is_for_kindle(recipient)
     try:
         with closing(_connect()) as conn:
-            cpb = find_plugboard(PLUGBOARD_EMAIL_VALUE, fmt, load_plugboards(conn))
-            if not cpb:
-                log.debug("No email plugboard for %s", fmt)
-                return data
+            plugboards = load_plugboards(conn)
+            cpb = find_plugboard(PLUGBOARD_EMAIL_VALUE, fmt, plugboards) if fmt in PLUGBOARD_EMAIL_FORMATS else None
             fields = load_book_fields(conn, book_id)
     except Exception as ex:
         log.warning("Email plugboard: couldn't read metadata.db, sending book unchanged: %s", ex)
-        return data
+        return data, attachment
 
-    try:
-        if fmt != 'epub':
-            new = _calibre_apply(book_id, fmt, data)
-            if new is None:
-                log.warning("Email plugboard for %s needs calibre-debug in the calibre binaries dir; "
-                            "sending book unchanged", fmt.upper())
-                return data
-            return new
-
+    title = fields['title']
+    if not cpb:
+        if fmt in PLUGBOARD_EMAIL_FORMATS:
+            log.info("Email plugboard: none set up for %s in this library (plugboards found: %s); "
+                     "sending with normal metadata", fmt.upper(),
+                     ', '.join('%s/%s' % (f, d) for f, devs in plugboards.items() for d in devs) or 'none')
+    else:
         try:
-            values = evaluate_plugboard(cpb, fields)
-        except Unsupported as ex:
-            values = _calibre_values(book_id, fmt)
-            if values is None:
-                log.warning("Email plugboard uses %s, which needs calibre-debug in the calibre binaries dir; "
-                            "sending book unchanged", ex)
-                return data
-        new = apply_to_epub(data, values)
-        log.info("Applied email plugboard to book %s: %s", book_id, values)
-        return new
-    except Exception as ex:
-        log.error("Email plugboard failed, sending book unchanged: %s", ex)
-        return data
+            values = None
+            if fmt == 'epub':
+                try:
+                    values = evaluate_plugboard(cpb, fields)
+                except Unsupported as ex:
+                    values = _calibre_values(book_id, fmt)
+                    if values is None:
+                        log.warning("Email plugboard uses %s, which needs calibre-debug in the calibre binaries "
+                                    "dir; sending book unchanged", ex)
+                if values is not None:
+                    data = apply_to_epub(data, values)
+            else:
+                new = _calibre_apply(book_id, fmt, data)
+                if new is None:
+                    log.warning("Email plugboard for %s files needs calibre-debug in the calibre binaries dir; "
+                                "only the attachment name is changed", fmt.upper())
+                else:
+                    data = new
+                try:
+                    values = evaluate_plugboard(cpb, fields)
+                except Unsupported:
+                    values = _calibre_values(book_id, fmt)
+            if values is not None:
+                log.info("Email plugboard applied to book %s: %s", book_id, values)
+                title = next((v for d, v in values if d == 'title'), title)
+        except Exception as ex:
+            log.error("Email plugboard failed, sending book unchanged: %s", ex)
+
+    if kindle:
+        name = kindle_attachment_name(title, fmt, attachment)
+        log.info("Sending to Kindle as %r (Amazon takes the title from the file name)", name)
+        return data, name
+    return data, attachment

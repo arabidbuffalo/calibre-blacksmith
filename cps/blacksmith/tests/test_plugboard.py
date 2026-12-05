@@ -164,20 +164,20 @@ def test_find_plugboard_precedence():
 def test_series_title_epub2(library):
     library({'epub': {'email': [[SERIES_TEMPLATE, 'title']]}})
     original = make_epub(OPF2)
-    root = read_opf(pb.apply_email_plugboard(1, 'epub', original))
+    root = read_opf(pb.apply_email_plugboard(1, 'book.epub', original)[0])
     assert titles(root) == ['The Saga #3: The Book']
     assert creators(root) == ['Jane Doe', 'An Editor']  # untouched
 
 
 def test_no_series_epub2(library):
     library({'epub': {'email': [[SERIES_TEMPLATE, 'title']]}})
-    root = read_opf(pb.apply_email_plugboard(2, 'epub', make_epub(OPF2)))
+    root = read_opf(pb.apply_email_plugboard(2, 'book.epub', make_epub(OPF2))[0])
     assert titles(root) == ['Lonely Book']
 
 
 def test_fractional_index_epub3(library):
     library({'any format': {'email': [[SERIES_TEMPLATE, 'title']]}})
-    root = read_opf(pb.apply_email_plugboard(3, 'epub', make_epub(OPF3)))
+    root = read_opf(pb.apply_email_plugboard(3, 'book.epub', make_epub(OPF3))[0])
     assert titles(root) == ['The Saga #2.5: Half']
     # title refinements are kept
     assert root.find('.//opf:meta[@refines="#t1"]', pb.NS) is not None
@@ -185,7 +185,7 @@ def test_fractional_index_epub3(library):
 
 def test_authors_and_tags_epub3(library):
     library({'epub': {'email': [['{authors}', 'authors'], ['{tags}', 'tags']]}})
-    root = read_opf(pb.apply_email_plugboard(1, 'epub', make_epub(OPF3)))
+    root = read_opf(pb.apply_email_plugboard(1, 'book.epub', make_epub(OPF3))[0])
     # authors replaced, illustrator kept, refines for the removed author dropped
     assert creators(root) == ['Jane Doe', 'Bob Roe', 'An Illustrator']
     assert root.find('.//opf:meta[@refines="#c1"]', pb.NS) is None
@@ -195,34 +195,34 @@ def test_authors_and_tags_epub3(library):
 def test_no_plugboard_returns_original(library):
     library({'epub': {'save_to_disk': [['X {title}', 'title']]}})
     original = make_epub(OPF2)
-    assert pb.apply_email_plugboard(1, 'epub', original) is original
+    assert pb.apply_email_plugboard(1, 'book.epub', original)[0] is original
 
 
 def test_no_preferences_row(library):
     library(None)
     original = make_epub(OPF2)
-    assert pb.apply_email_plugboard(1, 'epub', original) is original
+    assert pb.apply_email_plugboard(1, 'book.epub', original)[0] is original
 
 
 def test_unsupported_without_calibre_returns_original(library):
     library({'epub': {'email': [['{title:uppercase()}', 'title']]}})
     original = make_epub(OPF2)
-    assert pb.apply_email_plugboard(1, 'epub', original) is original
+    assert pb.apply_email_plugboard(1, 'book.epub', original)[0] is original
 
 
 def test_mobi_without_calibre_returns_original(library):
     library({'any format': {'email': [[SERIES_TEMPLATE, 'title']]}})
-    assert pb.apply_email_plugboard(1, 'mobi', b'MOBI') == b'MOBI'
+    assert pb.apply_email_plugboard(1, 'book.mobi', b'MOBI')[0] == b'MOBI'
 
 
 def test_pdf_ignored(library):
     library({'any format': {'email': [[SERIES_TEMPLATE, 'title']]}})
-    assert pb.apply_email_plugboard(1, 'pdf', b'%PDF') == b'%PDF'
+    assert pb.apply_email_plugboard(1, 'book.pdf', b'%PDF')[0] == b'%PDF'
 
 
 def test_broken_epub_returns_original(library):
     library({'epub': {'email': [[SERIES_TEMPLATE, 'title']]}})
-    assert pb.apply_email_plugboard(1, 'epub', b'not a zip') == b'not a zip'
+    assert pb.apply_email_plugboard(1, 'book.epub', b'not a zip')[0] == b'not a zip'
 
 
 def test_missing_library_returns_original(monkeypatch, tmp_path):
@@ -230,4 +230,56 @@ def test_missing_library_returns_original(monkeypatch, tmp_path):
         config_calibre_dir = str(tmp_path / 'nope')
         config_binariesdir = ''
     monkeypatch.setattr(pb, 'config', Config())
-    assert pb.apply_email_plugboard(1, 'epub', b'data') == b'data'
+    assert pb.apply_email_plugboard(1, 'book.epub', b'data', 'me@kindle.com') == (b'data', 'book.epub')
+
+
+# ---------------------------------------------------------------- Kindle attachment name
+
+KINDLE = 'me_123@kindle.com'
+
+
+def test_kindle_name_uses_plugboard_title(library):
+    library({'epub': {'email': [[SERIES_TEMPLATE, 'title']]}})
+    data, name = pb.apply_email_plugboard(1, 'The Book - Jane Doe.epub', make_epub(OPF2), KINDLE)
+    assert name == 'The Saga #3: The Book.epub'
+    assert titles(read_opf(data)) == ['The Saga #3: The Book']
+
+
+def test_kindle_name_without_series(library):
+    library({'epub': {'email': [[SERIES_TEMPLATE, 'title']]}})
+    _, name = pb.apply_email_plugboard(2, 'Lonely Book - Ann Other.epub', make_epub(OPF2), 'a@x.com, me@Kindle.com')
+    assert name == 'Lonely Book.epub'
+
+
+def test_kindle_name_without_plugboard_is_plain_title(library):
+    library(None)
+    original = make_epub(OPF2)
+    data, name = pb.apply_email_plugboard(1, 'The Book - Jane Doe.epub', original, KINDLE)
+    assert data is original
+    assert name == 'The Book.epub'
+
+
+def test_kindle_name_pdf(library):
+    library({'any format': {'email': [[SERIES_TEMPLATE, 'title']]}})
+    assert pb.apply_email_plugboard(1, 'The Book - Jane Doe.pdf', b'%PDF', KINDLE) == (b'%PDF', 'The Book.pdf')
+
+
+def test_kindle_name_mobi_without_calibre_still_renamed(library):
+    library({'any format': {'email': [[SERIES_TEMPLATE, 'title']]}})
+    assert pb.apply_email_plugboard(1, 'x.mobi', b'MOBI', KINDLE) == (b'MOBI', 'The Saga #3: The Book.mobi')
+
+
+def test_non_kindle_keeps_name(library):
+    library({'epub': {'email': [[SERIES_TEMPLATE, 'title']]}})
+    _, name = pb.apply_email_plugboard(1, 'The Book - Jane Doe.epub', make_epub(OPF2), 'me@kobo.example')
+    assert name == 'The Book - Jane Doe.epub'
+
+
+@pytest.mark.parametrize('title, expected', [
+    ('AC/DC: Live', 'AC DC: Live.epub'),
+    ('  spaced   out  ', 'spaced out.epub'),
+    ('', 'fallback.epub'),
+    ('...', 'fallback.epub'),
+])
+def test_kindle_attachment_name_cleanup(title, expected):
+    assert pb.kindle_attachment_name(title, 'epub', 'fallback.epub') == expected
