@@ -66,7 +66,7 @@ def env(tmp_path, monkeypatch):
         (1, 'Dune', 'Frank Herbert', 'Dune', 1.0, ['SciFi']),
         (2, 'Emma', 'Jane Austen', None, 1.0, ['Classics']),
     ], custom=[(1, 'family-only')])
-    trey = make_lib(str(tmp_path / 'trey'), 'uuid-trey', [
+    second = make_lib(str(tmp_path / 'second'), 'uuid-second', [
         (1, '1984', 'George Orwell', None, 1.0, ['Classics']),
         (5, 'Dune', 'Frank Herbert', 'Dune', 1.0, ['SciFi', 'Mine']),
     ])
@@ -79,7 +79,7 @@ def env(tmp_path, monkeypatch):
         def save(self):
             pass
     monkeypatch.setattr(ml, 'config', Config())
-    return {'family': family, 'trey': trey, 'tmp': tmp_path}
+    return {'family': family, 'second': second, 'tmp': tmp_path}
 
 
 def combined():
@@ -89,10 +89,10 @@ def combined():
 
 
 def test_first_add_keeps_current_library_as_library_zero(env):
-    assert ml.add_library("Trey's Library", env['trey']) is None
+    assert ml.add_library("Second Library", env['second']) is None
     libs = ml.libraries()
-    assert [(lib['key'], lib['path']) for lib in libs] == [(0, env['family']), (1, env['trey'])]
-    assert libs[1]['name'] == "Trey's Library"
+    assert [(lib['key'], lib['path']) for lib in libs] == [(0, env['family']), (1, env['second'])]
+    assert libs[1]['name'] == "Second Library"
     assert ml.load_store()['previous_config']['config_calibre_dir'] == env['family']
 
 
@@ -105,12 +105,12 @@ def test_add_rejects_bad_paths(env, path, message):
 
 
 def test_add_rejects_duplicates(env):
-    ml.add_library('Trey', env['trey'])
-    assert 'already' in ml.add_library('Again', env['trey'] + '/')
+    ml.add_library('Second', env['second'])
+    assert 'already' in ml.add_library('Again', env['second'] + '/')
 
 
 def test_build_merges_with_stable_ids(env):
-    ml.add_library("Trey's Library", env['trey'])
+    ml.add_library("Second Library", env['second'])
     assert ml.rebuild(force=True)
     c = combined()
     books = {r['id']: (r['title'], r['path']) for r in c.execute('SELECT id, title, path FROM books')}
@@ -134,17 +134,17 @@ def test_build_merges_with_stable_ids(env):
     assert [tuple(r) for r in c.execute("SELECT book, value FROM custom_column_1")] == [(1, 'family-only')]
     assert not c.execute("SELECT name FROM sqlite_master WHERE type='trigger'").fetchall()
     # files reachable through symlinks, database read-only
-    assert os.readlink(os.path.join(ml.COMBINED_BOOKS, 'L1')) == env['trey']
+    assert os.readlink(os.path.join(ml.COMBINED_BOOKS, 'L1')) == env['second']
     assert not os.access(ml.COMBINED_DB, os.W_OK) or os.geteuid() == 0
     assert oct(os.stat(ml.COMBINED_DB).st_mode & 0o777) == '0o444'
     assert ml.load_store()['book_counts'] == {'0': 2, '1': 2}
 
 
 def test_rebuild_only_when_a_source_changes(env):
-    ml.add_library('Trey', env['trey'])
+    ml.add_library('Second', env['second'])
     assert ml.rebuild(force=True)
     assert not ml.rebuild()
-    c = sqlite3.connect(os.path.join(env['trey'], 'metadata.db'))
+    c = sqlite3.connect(os.path.join(env['second'], 'metadata.db'))
     c.execute("INSERT INTO books (id, title, sort, path) VALUES (9, 'Animal Farm', 'Animal Farm', 'x/y (9)')")
     c.commit()
     c.close()
@@ -153,9 +153,9 @@ def test_rebuild_only_when_a_source_changes(env):
 
 
 def test_library_for_book_and_user_choice(env):
-    ml.add_library("Trey's Library", env['trey'])
+    ml.add_library("Second Library", env['second'])
     lib, original = ml.library_for_book(10000005)
-    assert (lib['name'], original) == ("Trey's Library", 5)
+    assert (lib['name'], original) == ("Second Library", 5)
     assert ml.library_for_book(2)[0]['key'] == 0
     assert ml.visible_keys(7) == [0, 1]
     ml.set_user_hidden(7, [0, 99])
@@ -165,7 +165,7 @@ def test_library_for_book_and_user_choice(env):
 
 def test_library_filter_sql(env):
     from cps import db
-    ml.add_library('Trey', env['trey'])
+    ml.add_library('Second', env['second'])
     assert ml.library_filter(1) is None                 # sees everything: no extra filter
     ml.set_user_hidden(1, [0])
     sql = str(ml.library_filter(1).compile(compile_kwargs={'literal_binds': True}))
@@ -176,9 +176,9 @@ def test_library_filter_sql(env):
 
 
 def test_rename_and_remove(env):
-    ml.add_library('Trey', env['trey'])
-    assert ml.rename_library(1, "  Trey's Books ") is None
-    assert ml.libraries()[1]['name'] == "Trey's Books"
+    ml.add_library('Second', env['second'])
+    assert ml.rename_library(1, "  Second Books ") is None
+    assert ml.libraries()[1]['name'] == "Second Books"
     assert ml.rename_library(1, '   ')
     ml.set_user_hidden(3, [1])
     store = ml.remove_library(1)
@@ -189,7 +189,7 @@ def test_rename_and_remove(env):
 def test_default_names():
     assert ml._default_name('/books') == 'My Library'
     assert ml._default_name('/data/Calibre Library') == 'My Library'
-    assert ml._default_name('/mnt/Trey') == 'Trey'
+    assert ml._default_name('/mnt/Kids') == 'Kids'
 
 
 def test_upstream_hooks_still_exist():

@@ -133,10 +133,10 @@ Mount each calibre library into the container:
     volumes:
       - /path/to/calibre-blacksmith/config:/config
       - "/volume1/books/Family Library:/books:ro"
-      - "/volume1/books/Trey:/books2:ro"
+      - "/volume1/books/Second Library:/books2:ro"
 ```
 
-Then, as admin, open **Libraries** in the top bar and add `/books2` with a name such as *Trey's Library*. Folders
+Then, as admin, open **Libraries** in the top bar and add `/books2` with a name such as *Kids' Library*. Folders
 containing a calibre library under `/books`, `/libraries`, `/data` or `/media` are suggested automatically.
 
 - The library you already had stays as the first one, with its read status, shelves, downloads and Kobo sync

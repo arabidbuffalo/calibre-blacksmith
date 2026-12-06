@@ -73,7 +73,7 @@
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <div class="col-sm-4">
         <label for="lib_name" class="form-label">Name</label>
-        <input class="form-control" type="text" id="lib_name" name="name" placeholder="Trey's Library" maxlength="80">
+        <input class="form-control" type="text" id="lib_name" name="name" placeholder="Kids' Library" maxlength="80">
       </div>
       <div class="col-sm-6">
         <label for="lib_path" class="form-label">Folder in the container</label>
@@ -88,7 +88,7 @@
     <p class="small text-muted mt-2 mb-0">Found calibre libraries not added yet: {% for c in candidates %}<code>{{ c }}</code>{% if not loop.last %}, {% endif %}{% endfor %}</p>
     {% endif %}
     <p class="small text-muted mt-2">The folder must contain the library's <code>metadata.db</code> and be mounted into the container
-      (for example <code>- "/volume1/books/Trey:/books2:ro"</code> in docker-compose).
+      (for example <code>- "/volume1/books/Second Library:/books2:ro"</code> in docker-compose).
       The combined view is read-only: edit books and add new ones in calibre.</p>
   </section>
   {% endif %}
