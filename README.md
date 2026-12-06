@@ -126,8 +126,8 @@ a book from being sent.
 ## Sort by series
 
 Book lists have two extra sort buttons at the end of the row (a stack icon with A→Z or Z→A). They sort by series,
-using calibre's series sort name so "The Lord of the Rings" files under L, then by book number. Books without a
-series come after the series books, in title order. Your choice is remembered per view, like the other sort
+using calibre's series sort name so "The Lord of the Rings" files under L, then by book number. As in calibre, A→Z
+lists books without a series first (in title order) and Z→A lists them last. Your choice is remembered per view, like the other sort
 buttons. calibre-web hides the sort buttons on narrow phone screens, but a sort chosen on a larger screen is still
 used there.
 

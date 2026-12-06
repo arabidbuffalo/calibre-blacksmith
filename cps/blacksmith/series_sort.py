@@ -24,7 +24,7 @@ Adds two sort modes, "seriesaz" and "seriesza", without editing upstream code:
   (it still stores the choice per user/view the normal way);
 * two buttons are added to the sort buttons on book list pages.
 
-Books without a series come after the series books, sorted by title.
+A-Z lists books without a series first (by title), like calibre; Z-A lists them last.
 The ordering uses a correlated subquery, so it works whether or not a view's
 query already joins the series table.
 """
@@ -53,11 +53,12 @@ def series_order(descending=False):
                    .correlate(db.Books)
                    .limit(1)
                    .scalar_subquery())
-    no_series = series_sort.is_(None)  # False (has a series) sorts first
+    has_series = series_sort.is_not(None)
     number = cast(db.Books.series_index, Float)  # the model declares it as text; 10 must follow 2
+    # Like calibre: A-Z puts books without a series first, Z-A (the reverse) puts them last.
     if descending:
-        return [no_series, series_sort.desc(), number.desc(), db.Books.sort]
-    return [no_series, series_sort, number, db.Books.sort]
+        return [has_series.desc(), series_sort.desc(), number.desc(), db.Books.sort]
+    return [has_series, series_sort, number, db.Books.sort]
 
 
 def install():

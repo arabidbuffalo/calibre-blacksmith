@@ -52,10 +52,10 @@ def titles(session, order, join=False):
 @pytest.mark.parametrize('join', [False, True])
 def test_series_az_like_calibre(session, join):
     assert titles(session, series_sort.series_order(), join) == [
+        'Dune', 'A Tale of Two Cities',                            # no series: first, by title sort
         "Philosopher's Stone", 'Half-Blood Prince',                 # Harry Potter 1, 6
         'The Fellowship of the Ring', 'The Two Towers',            # "Lord of the Rings, The" 1, 2
         'Zeta Part 2', 'Zeta Part 10',                             # numeric, not text, order
-        'Dune', 'A Tale of Two Cities',                            # no series: by title sort, last
     ]
 
 
