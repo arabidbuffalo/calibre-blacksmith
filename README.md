@@ -23,6 +23,8 @@ users), plus:
   from inside the book, so Blacksmith names the attachment after the plugboard title, the same way calibre does.
 - **No calibre needed.** It runs on its own, for example in Docker on a NAS. Your computer doesn't need to be on.
 - **A [Dracula](https://draculatheme.com) dark theme**, on by default.
+- **Sort by series like calibre**: by series name, then book number, on the home page, author pages and search
+  results.
 - **Stays current with official Calibre-Web.** A nightly job merges upstream changes, tests them and rebuilds
   the Docker image.
 
@@ -120,6 +122,14 @@ Supported EPUB destination fields: `title`, `authors`, `title_sort`, `publisher`
 If anything goes wrong, the book is sent unchanged and the reason is written to the log. A plugboard never stops
 a book from being sent.
 </details>
+
+## Sort by series
+
+Book lists have two extra sort buttons at the end of the row (a stack icon with A→Z or Z→A). They sort by series,
+using calibre's series sort name so "The Lord of the Rings" files under L, then by book number. Books without a
+series come after the series books, in title order. Your choice is remembered per view, like the other sort
+buttons. calibre-web hides the sort buttons on narrow phone screens, but a sort chosen on a larger screen is still
+used there.
 
 ## Theme
 
