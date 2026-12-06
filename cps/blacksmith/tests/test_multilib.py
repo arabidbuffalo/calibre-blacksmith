@@ -18,6 +18,8 @@ CREATE TABLE series (id INTEGER PRIMARY KEY, name TEXT NOT NULL, sort TEXT, link
 CREATE TABLE books_series_link (id INTEGER PRIMARY KEY, book INTEGER NOT NULL, series INTEGER NOT NULL, UNIQUE(book));
 CREATE TABLE tags (id INTEGER PRIMARY KEY, name TEXT NOT NULL, link TEXT DEFAULT "", UNIQUE(name));
 CREATE TABLE books_tags_link (id INTEGER PRIMARY KEY, book INTEGER NOT NULL, tag INTEGER NOT NULL, UNIQUE(book, tag));
+CREATE TABLE publishers (id INTEGER PRIMARY KEY, name TEXT NOT NULL, sort TEXT, link TEXT DEFAULT "", UNIQUE(name));
+CREATE TABLE books_publishers_link (id INTEGER PRIMARY KEY, book INTEGER NOT NULL, publisher INTEGER NOT NULL, UNIQUE(book));
 CREATE TABLE data (id INTEGER PRIMARY KEY, book INTEGER NOT NULL, format TEXT NOT NULL, uncompressed_size INTEGER, name TEXT, UNIQUE(book, format));
 CREATE TABLE comments (id INTEGER PRIMARY KEY, book INTEGER NOT NULL, text TEXT, UNIQUE(book));
 CREATE TABLE identifiers (id INTEGER PRIMARY KEY, book INTEGER NOT NULL, type TEXT NOT NULL DEFAULT "isbn", val TEXT, UNIQUE(book, type));
@@ -206,3 +208,60 @@ def test_upstream_hooks_still_exist():
     assert '<li class="nav-item"><a class="nav-link" id="top_user"' in layout
     config_sql = open(os.path.join(here, 'config_sql.py'), encoding='utf-8').read()
     assert 'return self.config_calibre_split_dir if self.config_calibre_split else self.config_calibre_dir' in config_sql
+
+
+# ---------------------------------------------------------------- plugboards with several libraries
+
+SERIES_PROGRAM = "program: if $series then strcat($series, ' #', $series_index, ': ', $title) else $title fi"
+
+
+def set_plugboard(lib_path, template):
+    c = sqlite3.connect(os.path.join(lib_path, 'metadata.db'))
+    c.execute("INSERT OR REPLACE INTO preferences (key, val) VALUES ('plugboards', ?)",
+              (__import__('json').dumps({'epub': {'email': [[template, 'title']]}}),))
+    c.commit()
+    c.close()
+
+
+@pytest.fixture
+def send(env, monkeypatch):
+    from cps.blacksmith import plugboard as pb
+    from cps.blacksmith.tests.test_plugboard import make_epub, OPF2
+
+    class Config:
+        config_calibre_dir = ml.COMBINED_DIR
+        config_binariesdir = ''
+
+        def get_book_path(self):
+            return ml.COMBINED_BOOKS
+    monkeypatch.setattr(pb, 'config', Config())
+
+    def _send(book_id):
+        return pb.apply_email_plugboard(book_id, 'Something - Author.epub', make_epub(OPF2), 'me@kindle.com')[1]
+    return _send
+
+
+def test_other_libraries_fall_back_to_main_plugboard(env, send):
+    set_plugboard(env['family'], SERIES_PROGRAM)          # main library has the plugboard
+    ml.add_library('Second', env['second'])               # second library has none
+    ml.rebuild(force=True)
+    assert send(1) == 'Dune #1: Dune.epub'                # main library's book
+    assert send(10000005) == 'Dune #1: Dune.epub'         # second library's book, main plugboard
+    assert send(10000001) == '1984.epub'                  # no series
+
+
+def test_own_plugboard_wins(env, send):
+    set_plugboard(env['family'], SERIES_PROGRAM)
+    set_plugboard(env['second'], 'program: "Mine: " & $title')
+    ml.add_library('Second', env['second'])
+    ml.rebuild(force=True)
+    assert send(10000001) == 'Mine: 1984.epub'
+    assert send(2) == 'Emma.epub'
+
+
+def test_unreadable_library_still_named_by_title(env, send):
+    set_plugboard(env['family'], SERIES_PROGRAM)
+    ml.add_library('Second', env['second'])
+    ml.rebuild(force=True)
+    os.rename(os.path.join(env['second'], 'metadata.db'), os.path.join(env['second'], 'moved.db'))
+    assert send(10000005) == 'Dune #1: Dune.epub'

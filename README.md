@@ -147,7 +147,8 @@ containing a calibre library under `/books`, `/libraries`, `/data` or `/media` a
   labelled.
 - Rename or remove libraries at any time. Removing one never touches its files.
 - Changes made in calibre appear within a minute. **Rescan now** updates straight away.
-- Sending to Kindle uses the plugboard of the library the book belongs to.
+- Sending to Kindle uses your main (first) library's plugboard for every library. A library that has its own
+  email plugboard uses that one instead.
 - While several libraries are combined, the web view is read-only. Edit book details and add books in calibre.
   Custom columns are taken from the first library only.
 

@@ -72,21 +72,6 @@ def _metadata_db_path(db_dir=None):
     return os.path.join(db_dir or config.config_calibre_dir, "metadata.db")
 
 
-def resolve_source(book_id):
-    """(metadata.db folder, books folder, book id) of the library a book really lives in.
-
-    With several libraries (multilib), calibre-web sees a combined library; plugboards
-    and metadata must come from the book's own library."""
-    try:
-        from . import multilib
-        lib, original_id = multilib.library_for_book(book_id)
-    except Exception:
-        lib = None
-    if lib:
-        return lib["path"], lib.get("books_path") or lib["path"], original_id
-    return config.config_calibre_dir, config.get_book_path(), book_id
-
-
 def _connect(db_dir=None):
     path = _metadata_db_path(db_dir)
     uri = "file:{}?mode=ro".format(path.replace("?", "%3f").replace("#", "%23"))
@@ -433,32 +418,62 @@ def kindle_attachment_name(title, extension, fallback):
     return name[:200] + '.' + extension
 
 
+def choose_plugboard(book_id, fmt, main_plugboards):
+    """The email plugboard to use, and where to evaluate it with calibre if needed.
+
+    A book uses its own library's plugboard when that library has one; otherwise the
+    main library's (with several libraries, every library falls back to it).
+    Returns (plugboard or None, (label, metadata.db folder, books folder, book id)).
+    """
+    main = ("main library", config.config_calibre_dir, config.get_book_path(), book_id)
+    if fmt not in PLUGBOARD_EMAIL_FORMATS:
+        return None, main
+    try:
+        from . import multilib
+        lib, original_id = multilib.library_for_book(book_id)
+        main_key = multilib.libraries()[0]["key"] if lib else None
+    except Exception:
+        lib, original_id, main_key = None, book_id, None
+    if lib and lib["key"] != main_key:
+        try:
+            with closing(_connect(lib["path"])) as conn:
+                own = find_plugboard(PLUGBOARD_EMAIL_VALUE, fmt, load_plugboards(conn))
+            if own:
+                return own, (lib["name"], lib["path"], lib.get("books_path") or lib["path"], original_id)
+        except Exception as ex:
+            log.warning("Email plugboard: couldn't read %s's plugboards (%s); using the main library's",
+                        lib["name"], ex)
+    return find_plugboard(PLUGBOARD_EMAIL_VALUE, fmt, main_plugboards), main
+
+
 def apply_email_plugboard(book_id, attachment, data, recipient=None):
     """Apply the library's email plugboard to an eReader attachment.
 
     Returns (data, attachment_name). Never raises: on any problem the original
-    data/name are returned and the reason is logged.
+    data/name are returned and the reason is logged. See choose_plugboard() for which
+    library's plugboard is used.
     """
     if not data or not book_id or not attachment:
         return data, attachment
     fmt = os.path.splitext(attachment)[1][1:].lower()
     kindle = is_for_kindle(recipient)
     try:
-        db_dir, books_dir, src_id = resolve_source(book_id)
-        with closing(_connect(db_dir)) as conn:
-            plugboards = load_plugboards(conn)
-            cpb = find_plugboard(PLUGBOARD_EMAIL_VALUE, fmt, plugboards) if fmt in PLUGBOARD_EMAIL_FORMATS else None
-            fields = load_book_fields(conn, src_id)
+        # Book details come from the library calibre-web uses. With several libraries that is the
+        # combined one, so the book's own library doesn't have to be readable at send time.
+        with closing(_connect()) as conn:
+            fields = load_book_fields(conn, book_id)
+            main_plugboards = load_plugboards(conn)  # combined library: the main library's plugboards
     except Exception as ex:
         log.warning("Email plugboard: couldn't read metadata.db, sending book unchanged: %s", ex)
         return data, attachment
 
+    cpb, (source_name, db_dir, books_dir, src_id) = choose_plugboard(book_id, fmt, main_plugboards)
     title = fields['title']
     if not cpb:
         if fmt in PLUGBOARD_EMAIL_FORMATS:
-            log.info("Email plugboard: none set up for %s in this library (plugboards found: %s); "
+            log.info("Email plugboard: none set up for %s (plugboards in the main library: %s); "
                      "sending with normal metadata", fmt.upper(),
-                     ', '.join('%s/%s' % (f, d) for f, devs in plugboards.items() for d in devs) or 'none')
+                     ', '.join('%s/%s' % (f, d) for f, devs in main_plugboards.items() for d in devs) or 'none')
     else:
         try:
             values = None
@@ -484,7 +499,7 @@ def apply_email_plugboard(book_id, attachment, data, recipient=None):
                 except Unsupported:
                     values = _calibre_values(src_id, fmt, db_dir, books_dir)
             if values is not None:
-                log.info("Email plugboard applied to book %s: %s", book_id, values)
+                log.info("Email plugboard (%s) applied to book %s: %s", source_name, book_id, values)
                 title = next((v for d, v in values if d == 'title'), title)
         except Exception as ex:
             log.error("Email plugboard failed, sending book unchanged: %s", ex)
