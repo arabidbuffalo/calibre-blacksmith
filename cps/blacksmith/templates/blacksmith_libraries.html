@@ -1,0 +1,96 @@
+{% extends theme("layout.html") %}
+{% block body %}
+<div class="container-fluid px-0 blacksmith-libraries" style="max-width: 900px">
+  <h2 class="mb-3">Libraries</h2>
+
+  {% if libs|length > 1 %}
+  <section class="mb-5">
+    <h3 class="h5 mb-2">Show these libraries</h3>
+    <p class="text-muted mb-3">Books from the libraries you tick are combined into one list for you, with the library's name under each book.</p>
+    <form method="post" action="{{ url_for('blacksmith.libraries_mine') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="list-group mb-3">
+        {% for lib in libs %}
+        <label class="list-group-item d-flex align-items-center gap-3">
+          <input class="form-check-input m-0" type="checkbox" name="library" value="{{ lib.key }}" {% if lib.key in visible %}checked{% endif %}>
+          <span class="flex-grow-1">{{ lib.name }}</span>
+          <span class="text-muted small">{{ store.book_counts.get(lib.key|string, 0) }} books</span>
+        </label>
+        {% endfor %}
+      </div>
+      <button type="submit" class="btn btn-primary" id="save_my_libraries">Save</button>
+    </form>
+  </section>
+  {% elif not current_user.role_admin() %}
+  <p class="text-muted">There is only one library on this server.</p>
+  {% endif %}
+
+  {% if current_user.role_admin() %}
+  <section class="mb-5">
+    <h3 class="h5 mb-2">Manage libraries <span class="badge bg-secondary align-middle">Admin</span></h3>
+    {% if not libs %}
+    <p class="text-muted">This server shows one library (<code>{{ current_dir }}</code>). Add another calibre library
+      folder to combine them. Your current library is kept as the first one, and nothing is lost:
+      read status, shelves and download history carry over.</p>
+    {% else %}
+    <div class="table-responsive mb-2">
+      <table class="table align-middle">
+        <thead><tr><th>Name</th><th>Folder</th><th class="text-end">Books</th><th></th></tr></thead>
+        <tbody>
+          {% for lib in libs %}
+          <tr>
+            <td style="min-width: 14rem">
+              <form method="post" action="{{ url_for('blacksmith.libraries_rename', key=lib.key) }}" class="d-flex gap-2">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input class="form-control form-control-sm" type="text" name="name" value="{{ lib.name }}" maxlength="80" aria-label="Library name">
+                <button type="submit" class="btn btn-default btn-sm">Rename</button>
+              </form>
+            </td>
+            <td><code>{{ lib.path }}</code></td>
+            <td class="text-end">{{ store.book_counts.get(lib.key|string, 0) }}</td>
+            <td class="text-end">
+              <form method="post" action="{{ url_for('blacksmith.libraries_remove', key=lib.key) }}"
+                    onsubmit="return confirm('Remove {{ lib.name|e }} from Calibre-Blacksmith? The library and its books are not touched.');">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-danger btn-sm">Remove</button>
+              </form>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <form method="post" action="{{ url_for('blacksmith.libraries_rescan') }}" class="d-flex align-items-center gap-3 mb-2">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button type="submit" class="btn btn-default btn-sm">Rescan now</button>
+      <span class="text-muted small">Changes made in calibre show up automatically within a minute.{% if last_build %} Last updated {{ last_build }}.{% endif %}</span>
+    </form>
+    {% if store.last_error %}<div class="alert alert-danger">Last update failed: {{ store.last_error }}</div>{% endif %}
+    {% endif %}
+
+    <h4 class="h6 mt-4 mb-2">Add a library</h4>
+    <form method="post" action="{{ url_for('blacksmith.libraries_add') }}" class="row g-2 align-items-end">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="col-sm-4">
+        <label for="lib_name" class="form-label">Name</label>
+        <input class="form-control" type="text" id="lib_name" name="name" placeholder="Trey's Library" maxlength="80">
+      </div>
+      <div class="col-sm-6">
+        <label for="lib_path" class="form-label">Folder in the container</label>
+        <input class="form-control" type="text" id="lib_path" name="path" placeholder="/books2" list="lib_candidates" required>
+        <datalist id="lib_candidates">{% for c in candidates %}<option value="{{ c }}">{% endfor %}</datalist>
+      </div>
+      <div class="col-sm-2">
+        <button type="submit" class="btn btn-primary w-100" id="add_library">Add</button>
+      </div>
+    </form>
+    {% if candidates %}
+    <p class="small text-muted mt-2 mb-0">Found calibre libraries not added yet: {% for c in candidates %}<code>{{ c }}</code>{% if not loop.last %}, {% endif %}{% endfor %}</p>
+    {% endif %}
+    <p class="small text-muted mt-2">The folder must contain the library's <code>metadata.db</code> and be mounted into the container
+      (for example <code>- "/volume1/books/Trey:/books2:ro"</code> in docker-compose).
+      The combined view is read-only: edit books and add new ones in calibre.</p>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

@@ -68,12 +68,27 @@ class Unsupported(Exception):
 # Library access (read-only, plain sqlite so it works in any thread)
 # ---------------------------------------------------------------------------
 
-def _metadata_db_path():
-    return os.path.join(config.config_calibre_dir, "metadata.db")
+def _metadata_db_path(db_dir=None):
+    return os.path.join(db_dir or config.config_calibre_dir, "metadata.db")
 
 
-def _connect():
-    path = _metadata_db_path()
+def resolve_source(book_id):
+    """(metadata.db folder, books folder, book id) of the library a book really lives in.
+
+    With several libraries (multilib), calibre-web sees a combined library; plugboards
+    and metadata must come from the book's own library."""
+    try:
+        from . import multilib
+        lib, original_id = multilib.library_for_book(book_id)
+    except Exception:
+        lib = None
+    if lib:
+        return lib["path"], lib.get("books_path") or lib["path"], original_id
+    return config.config_calibre_dir, config.get_book_path(), book_id
+
+
+def _connect(db_dir=None):
+    path = _metadata_db_path(db_dir)
     uri = "file:{}?mode=ro".format(path.replace("?", "%3f").replace("#", "%23"))
     conn = sqlite3.connect(uri, uri=True, timeout=10)
     conn.row_factory = sqlite3.Row
@@ -245,13 +260,13 @@ def _calibre_debug_path():
     return path if os.path.isfile(path) else None
 
 
-def _run_calibre(args):
+def _run_calibre(args, db_dir=None, books_dir=None):
     exe = _calibre_debug_path()
     if not exe:
         return None
     env = os.environ.copy()
-    env['CALIBRE_OVERRIDE_DATABASE_PATH'] = _metadata_db_path()
-    library_path = config.get_book_path()
+    env['CALIBRE_OVERRIDE_DATABASE_PATH'] = _metadata_db_path(db_dir)
+    library_path = books_dir or config.get_book_path()
     cmd = [exe, '-e', CALIBRE_SCRIPT, '--', args[0], library_path] + args[1:]
     p = subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=300)  # nosec
     if p.returncode != 0:
@@ -260,8 +275,8 @@ def _run_calibre(args):
     return p.stdout
 
 
-def _calibre_values(book_id, fmt):
-    out = _run_calibre(['values', str(book_id), fmt])
+def _calibre_values(book_id, fmt, db_dir=None, books_dir=None):
+    out = _run_calibre(['values', str(book_id), fmt], db_dir, books_dir)
     if out is None:
         return None
     for line in out.splitlines():
@@ -270,14 +285,14 @@ def _calibre_values(book_id, fmt):
     return None
 
 
-def _calibre_apply(book_id, fmt, data):
+def _calibre_apply(book_id, fmt, data, db_dir=None, books_dir=None):
     if not _calibre_debug_path():
         return None
     fd, path = tempfile.mkstemp(suffix='.' + fmt)
     try:
         with os.fdopen(fd, 'wb') as f:
             f.write(data)
-        if _run_calibre(['apply', str(book_id), fmt, path]) is None:
+        if _run_calibre(['apply', str(book_id), fmt, path], db_dir, books_dir) is None:
             return None
         with open(path, 'rb') as f:
             return f.read()
@@ -429,10 +444,11 @@ def apply_email_plugboard(book_id, attachment, data, recipient=None):
     fmt = os.path.splitext(attachment)[1][1:].lower()
     kindle = is_for_kindle(recipient)
     try:
-        with closing(_connect()) as conn:
+        db_dir, books_dir, src_id = resolve_source(book_id)
+        with closing(_connect(db_dir)) as conn:
             plugboards = load_plugboards(conn)
             cpb = find_plugboard(PLUGBOARD_EMAIL_VALUE, fmt, plugboards) if fmt in PLUGBOARD_EMAIL_FORMATS else None
-            fields = load_book_fields(conn, book_id)
+            fields = load_book_fields(conn, src_id)
     except Exception as ex:
         log.warning("Email plugboard: couldn't read metadata.db, sending book unchanged: %s", ex)
         return data, attachment
@@ -450,14 +466,14 @@ def apply_email_plugboard(book_id, attachment, data, recipient=None):
                 try:
                     values = evaluate_plugboard(cpb, fields)
                 except Unsupported as ex:
-                    values = _calibre_values(book_id, fmt)
+                    values = _calibre_values(src_id, fmt, db_dir, books_dir)
                     if values is None:
                         log.warning("Email plugboard uses %s, which needs calibre-debug in the calibre binaries "
                                     "dir; sending book unchanged", ex)
                 if values is not None:
                     data = apply_to_epub(data, values)
             else:
-                new = _calibre_apply(book_id, fmt, data)
+                new = _calibre_apply(src_id, fmt, data, db_dir, books_dir)
                 if new is None:
                     log.warning("Email plugboard for %s files needs calibre-debug in the calibre binaries dir; "
                                 "only the attachment name is changed", fmt.upper())
@@ -466,7 +482,7 @@ def apply_email_plugboard(book_id, attachment, data, recipient=None):
                 try:
                     values = evaluate_plugboard(cpb, fields)
                 except Unsupported:
-                    values = _calibre_values(book_id, fmt)
+                    values = _calibre_values(src_id, fmt, db_dir, books_dir)
             if values is not None:
                 log.info("Email plugboard applied to book %s: %s", book_id, values)
                 title = next((v for d, v in values if d == 'title'), title)

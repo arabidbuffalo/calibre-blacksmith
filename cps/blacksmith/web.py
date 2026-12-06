@@ -22,6 +22,7 @@
   It renders calibre-web's standard templates (so upstream template fixes keep
   working) and adds Bootstrap's dark mode plus dracula.css to every page.
 * Serves the Blacksmith logo in place of calibre-web's favicon / touch icons.
+* Multiple calibre libraries combined per user, see multilib.py / libraries_views.py.
 * Adds "sort by series" (like calibre) to book lists, see series_sort.py.
 * On first start, switches the instance to the Dracula theme and renames the
   default "Calibre-Web" title to "Calibre-Blacksmith". Done once only, so later
@@ -56,7 +57,16 @@ ICON_FILES = ("favicon.ico", "favicon.svg", "favicon-16.png", "favicon-32.png", 
               "touch-icon.png", "icon.png")
 FIRST_RUN_MARKER = os.path.join(constants.CONFIG_DIR, ".blacksmith-initialized")
 
-blacksmith = Blueprint("blacksmith", __name__, static_folder="static", static_url_path="/blacksmith/static")
+blacksmith = Blueprint("blacksmith", __name__, static_folder="static", static_url_path="/blacksmith/static",
+                       template_folder="templates")
+
+
+def _register_routes():
+    from . import libraries_views
+    libraries_views.register(blacksmith)
+
+
+_register_routes()
 
 
 @blacksmith.record_once
@@ -64,6 +74,8 @@ def _on_register(state):
     from . import series_sort
     series_sort.install()
     state.app.after_request(series_sort.after_request)
+    from . import libraries_views
+    libraries_views.start(state.app)
 
 _first_run_checked = False
 

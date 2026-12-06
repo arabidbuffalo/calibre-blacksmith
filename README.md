@@ -23,6 +23,8 @@ users), plus:
   from inside the book, so Blacksmith names the attachment after the plugboard title, the same way calibre does.
 - **No calibre needed.** It runs on its own, for example in Docker on a NAS. Your computer doesn't need to be on.
 - **A [Dracula](https://draculatheme.com) dark theme**, on by default.
+- **Several libraries, combined per user** (like Plex or Jellyfin). Each user picks which libraries they see,
+  and every book shows which library it's from.
 - **Sort by series like calibre**: by series name, then book number, on the home page, author pages and search
   results.
 - **Stays current with official Calibre-Web.** A nightly job merges upstream changes, tests them and rebuilds
@@ -122,6 +124,36 @@ Supported EPUB destination fields: `title`, `authors`, `title_sort`, `publisher`
 If anything goes wrong, the book is sent unchanged and the reason is written to the log. A plugboard never stops
 a book from being sent.
 </details>
+
+## Several libraries
+
+Mount each calibre library into the container:
+
+```yaml
+    volumes:
+      - /path/to/calibre-blacksmith/config:/config
+      - "/volume1/books/Family Library:/books:ro"
+      - "/volume1/books/Trey:/books2:ro"
+```
+
+Then, as admin, open **Libraries** in the top bar and add `/books2` with a name such as *Trey's Library*. Folders
+containing a calibre library under `/books`, `/libraries`, `/data` or `/media` are suggested automatically.
+
+- The library you already had stays as the first one, with its read status, shelves, downloads and Kobo sync
+  history intact.
+- Everyone opens **Libraries** and ticks the libraries they want. Their book lists, search, authors, series and
+  OPDS then cover just those, combined into one list. New libraries are shown to everyone until they untick them.
+- Each book shows its library's name under it, so if both libraries have *1984* you'll see both, each one
+  labelled.
+- Rename or remove libraries at any time. Removing one never touches its files.
+- Changes made in calibre appear within a minute. **Rescan now** updates straight away.
+- Sending to Kindle uses the plugboard of the library the book belongs to.
+- While several libraries are combined, the web view is read-only. Edit book details and add books in calibre.
+  Custom columns are taken from the first library only.
+
+How it works: Blacksmith merges the libraries into a combined, read-only catalogue in
+`/config/blacksmith/combined` and points calibre-web at it. calibre-web itself is unchanged, so updates from
+upstream keep merging cleanly.
 
 ## Sort by series
 
