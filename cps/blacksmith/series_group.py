@@ -68,7 +68,8 @@ def _eligible(base):
     link = db.books_series_link
     return (select(db.Books.id.label("id"), link.c.series.label("series"),
                    func.row_number().over(partition_by=link.c.series,
-                                          order_by=(cast(db.Books.series_index, Float), db.Books.id)).label("rn"))
+                                          order_by=(cast(db.Books.series_index, Float), db.Books.id)).label("rn"),
+                   func.count().over(partition_by=link.c.series).label("n"))
             .join(link, link.c.book == db.Books.id)
             .where(base)
             .correlate(None)
@@ -79,6 +80,31 @@ def group_filter(base):
     first = _eligible(base)
     first_ids = select(first.c.id).where(first.c.rn == 1).correlate(None)
     return or_(~db.Books.series.any(), db.Books.id.in_(first_ids))
+
+
+def title_sort_key(base):
+    """Sort key for title sorting with grouping on: a series tile files under its series name.
+
+    A book that is shown as a series tile (its series has two or more books the user can see)
+    sorts by the series' sort name; every other book keeps its own title sort."""
+    first = _eligible(base)
+    series_sort = (select(db.Series.sort)
+                   .where(db.Series.id == first.c.series, first.c.id == db.Books.id, first.c.n > 1)
+                   .correlate(db.Books)
+                   .limit(1)
+                   .scalar_subquery())
+    return func.coalesce(series_sort, db.Books.sort)
+
+
+def title_order(descending=False):
+    from .. import calibre_db
+    g.blacksmith_no_group = True
+    try:
+        base = calibre_db.common_filters()
+    finally:
+        g.blacksmith_no_group = False
+    key = title_sort_key(base)
+    return [key.desc(), db.Books.sort.desc()] if descending else [key, db.Books.sort]
 
 
 def install():

@@ -72,6 +72,11 @@ def install():
         order, param = original(sort_param, data)
         if param in SORT_PARAMS:
             order = series_order(descending=(param == SORT_ZA))
+        elif param in ('abc', 'zyx'):
+            # with "Group series" on, a series tile files under its series name
+            from . import series_group
+            if series_group.applies_to_request() and series_group.enabled():
+                order = series_group.title_order(descending=(param == 'zyx'))
         try:
             g.blacksmith_sort = param
         except RuntimeError:

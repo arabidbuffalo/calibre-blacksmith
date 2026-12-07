@@ -65,3 +65,25 @@ def test_cards_carry_their_series_data():
 def test_stack_depth_is_capped():
     assert series_group.MAX_LAYERS == 4
     assert 'Math.min(info.count - 1, max)' in series_group._SCRIPT
+
+
+def test_title_sort_files_series_tiles_under_series_name(session):
+    key = series_group.title_sort_key(true())
+    q = (select(db.Books.title).where(series_group.group_filter(true()))
+         .order_by(key, db.Books.sort))
+    assert [r[0] for r in session.execute(q)] == [
+        'Dune',
+        "Philosopher's Stone",            # Harry Potter tile, under H
+        'The Fellowship of the Ring',     # Lord of the Rings tile, under L (not F)
+        'A Tale of Two Cities',           # "Tale of Two Cities, A"
+        'Zeta Part 2',                    # Zeta tile
+    ]
+
+
+def test_single_visible_book_of_a_series_keeps_its_title_sort(session):
+    # only one Lord of the Rings book visible: it's shown as a plain book, so it sorts by its title
+    base = db.Books.title != 'The Two Towers'
+    q = (select(db.Books.title).where(base, series_group.group_filter(base))
+         .order_by(series_group.title_sort_key(base), db.Books.sort))
+    titles = [r[0] for r in session.execute(q)]
+    assert titles.index('Dune') < titles.index('The Fellowship of the Ring') < titles.index("Philosopher's Stone")
