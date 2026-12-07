@@ -167,8 +167,8 @@ used there.
 
 ## Group series
 
-The stack button at the end of the sort buttons folds every series into a single tile: book 1's cover with two
-cards peeking out behind it, the series name and how many books you can see in it. Tap the tile to open the
+The stack button at the end of the sort buttons folds every series into a single tile: book 1's cover with one card
+peeking out behind it for each further book (up to four), the series name and how many books you can see in it. Tap the tile to open the
 series in order. Books without a series show as usual. It's off until you switch it on, and each person's choice is
 remembered. It applies to the home page and to author, publisher, tag, language and rating lists. If you can't see
 book 1 (it's in a library you've unticked, for example), the first book you can see stands in for it.

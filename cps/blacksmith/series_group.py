@@ -33,6 +33,7 @@ import json
 import re
 
 from flask import g, has_request_context, redirect, request, url_for
+from markupsafe import escape
 from sqlalchemy import Float, and_, cast, func, or_, select
 
 from .. import db, logger
@@ -122,47 +123,80 @@ def series_info(book_ids):
 # --------------------------------------------------------------------------- page
 
 _CARD_LINK = re.compile(r'<div class="cover[^"]*">\s*<a href="[^"]*?/book/(\d+)"')
+# opening tag of a book card, followed by its cover link
+_CARD = re.compile(r'(<div class="[^"]*\bbook\b[^"]*"[^>]*?)(>\s*<div class="cover[^"]*">\s*<a href="[^"]*?/book/(\d+)")')
+MAX_LAYERS = 4  # cards drawn behind the cover: one per extra book, up to this many
 
 _STYLE = """<style>
-.blacksmith-stack .cover{position:relative;z-index:0;overflow:visible}
-.blacksmith-stack .cover .img{position:relative}
-.blacksmith-stack .cover .img::before,.blacksmith-stack .cover .img::after{content:"";position:absolute;inset:0;
-  border-radius:.375rem;z-index:-1;border:1px solid var(--dr-bg,#fff)}
-.blacksmith-stack .cover .img::after{transform:translate(7px,-7px);background:var(--dr-comment,#9aa0b4)}
-.blacksmith-stack .cover .img::before{transform:translate(14px,-14px);background:var(--dr-selection,#c6cad6)}
+.blacksmith-stack .cover{position:relative;overflow:visible}
+.blacksmith-stack .cover .img{border-radius:.375rem}
 .blacksmith-stack .meta .series{display:none}
 .blacksmith-stack .meta .blacksmith-count{font-size:.85rem;color:var(--dr-purple,#6f42c1)}
 .blacksmith-stack .meta .blacksmith-count::before{content:"\\f585";font-family:bootstrap-icons;margin-right:.3em}
 </style>"""
 
+# Runs once per page and handles every card that has series data, including cards that
+# calibre-web's infinite scroll appends later (they carry their own data attribute).
 _SCRIPT = """<script>
 (function () {
-  var series = %s, books = %s;
-  function apply() {
-    document.querySelectorAll('div.book').forEach(function (card) {
-      if (card.classList.contains('blacksmith-stack')) return;
-      var a = card.querySelector('.cover a[href*="/book/"]');
-      if (!a) return;
-      var m = a.getAttribute('href').match(/\\/book\\/(\\d+)/);
-      var info = m && series[m[1]];
-      if (!info || info.count < 2) return;
-      card.classList.add('blacksmith-stack');
-      card.querySelectorAll('a[href*="/book/' + m[1] + '"]').forEach(function (link) {
-        link.setAttribute('href', info.url);
-        ['data-bs-toggle', 'data-bs-target', 'data-remote'].forEach(function (k) { link.removeAttribute(k); });
-      });
-      var title = card.querySelector('.meta .title');
-      if (title) { title.textContent = info.name; title.setAttribute('title', info.name); }
-      var author = card.querySelector('.meta .author');
-      var count = document.createElement('p');
-      count.className = 'blacksmith-count mb-1';
-      count.textContent = info.count + ' ' + books;
-      if (author) author.insertAdjacentElement('afterend', count); else card.querySelector('.meta').appendChild(count);
-    });
+  var word = %s, max = %d, step = 6;
+  var colours = ['var(--dr-comment, #9aa0b4)', 'var(--dr-selection, #c6cad6)'];
+  function shadow(layers) {
+    var s = [];
+    for (var k = 1; k <= layers; k++) {
+      var o = k * step;
+      s.push(o + 'px ' + (-o) + 'px 0 0 ' + colours[(k - 1) %% 2]);
+      s.push(o + 'px ' + (-o) + 'px 0 1px var(--dr-bg, #fff)');
+    }
+    return s.join(', ');
   }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', apply); else apply();
+  function stack(card) {
+    if (card.classList.contains('blacksmith-stack')) return;
+    var info;
+    try { info = JSON.parse(card.getAttribute('data-blacksmith-series')); } catch (e) { return; }
+    if (!info || info.count < 2) return;
+    card.classList.add('blacksmith-stack');
+    card.querySelectorAll('a[href*="/book/' + info.book + '"]').forEach(function (link) {
+      link.setAttribute('href', info.url);
+      ['data-bs-toggle', 'data-bs-target', 'data-remote'].forEach(function (k) { link.removeAttribute(k); });
+    });
+    var img = card.querySelector('.cover .img');
+    if (img) img.style.boxShadow = shadow(Math.min(info.count - 1, max));
+    var title = card.querySelector('.meta .title');
+    if (title) { title.textContent = info.name; title.setAttribute('title', info.name); }
+    var count = document.createElement('p');
+    count.className = 'blacksmith-count mb-1';
+    count.textContent = info.count + ' ' + word;
+    var author = card.querySelector('.meta .author');
+    if (author) author.insertAdjacentElement('afterend', count);
+    else if (card.querySelector('.meta')) card.querySelector('.meta').appendChild(count);
+  }
+  function scan(root) {
+    if (root.matches && root.matches('[data-blacksmith-series]')) stack(root);
+    if (root.querySelectorAll) root.querySelectorAll('[data-blacksmith-series]').forEach(stack);
+  }
+  function start() {
+    scan(document);
+    new MutationObserver(function (muts) {
+      muts.forEach(function (m) { m.addedNodes.forEach(scan); });
+    }).observe(document.body, {childList: true, subtree: true});
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();
 </script>"""
+
+
+def annotate_cards(html, info, series_url):
+    """Put each series card's details on the card itself, so infinite scroll carries them along."""
+    def repl(m):
+        bid = int(m.group(3))
+        if bid not in info or 'data-blacksmith-series=' in m.group(1):
+            return m.group(0)
+        sid, name, n = info[bid]
+        data = json.dumps({"book": bid, "name": name, "count": n, "url": series_url(sid)})
+        return '%s data-blacksmith-series="%s"%s' % (m.group(1), escape(data), m.group(2))
+    return _CARD.sub(repl, html)
+
 
 _TOGGLE = ('<a id="blacksmith_group_series" data-bs-toggle="tooltip" title="%s" class="%s%s" href="%s">'
            '<i class="bi bi-stack"></i></a>\n')
@@ -195,15 +229,14 @@ def after_request(response):
         html = response.get_data(as_text=True)
         new = _inject_toggle(html, enabled())
         if getattr(g, "blacksmith_grouped", False):
-            ids = {int(i) for i in _CARD_LINK.findall(new)}
-            info = series_info(ids)
-            data = {str(bid): {"name": name, "count": n,
-                               "url": url_for("web.books_list", data="series", sort_param="stored", book_id=sid)}
-                    for bid, (sid, name, n) in info.items()}
-            if data and "</body>" in new:
-                payload = json.dumps(data).replace("</", "<\\/")
+            info = series_info({int(i) for i in _CARD_LINK.findall(new)})
+            if info:
+                new = annotate_cards(new, info, lambda sid: url_for("web.books_list", data="series",
+                                                                     sort_param="stored", book_id=sid))
+            if "</body>" in new and "data-blacksmith-series-script" not in new:
                 new = new.replace("</head>", _STYLE + "</head>", 1)
-                new = new.replace("</body>", _SCRIPT % (payload, json.dumps("books")) + "</body>", 1)
+                new = new.replace("</body>", _SCRIPT.replace("<script>", "<script data-blacksmith-series-script>", 1)
+                                  % (json.dumps("books"), MAX_LAYERS) + "</body>", 1)
         if new is not html:
             response.set_data(new)
     except Exception as ex:

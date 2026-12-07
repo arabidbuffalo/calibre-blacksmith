@@ -45,3 +45,23 @@ def test_upstream_markup_still_matches():
     web_py = open(os.path.join(here, 'web.py'), encoding='utf-8').read()
     for data in ('author', 'publisher', 'category', 'language', 'rated', 'hot', 'read', 'unread'):
         assert 'data == "%s"' % data in web_py, data
+
+
+CARD = ('<div class="col book session" id="books">\n  <div class="cover mb-2">\n'
+        '    <a href="/book/%d" data-bs-toggle="modal"><span class="img"></span></a></div></div>')
+
+
+def test_cards_carry_their_series_data():
+    """Infinite scroll copies only the cards, so the series details must live on each card."""
+    html = CARD % 3 + CARD % 9
+    out = series_group.annotate_cards(html, {3: (2, 'Harry "HP" Potter', 7)}, lambda sid: '/series/stored/%d' % sid)
+    first, second = out.split('</div></div>')[:2]
+    assert 'data-blacksmith-series="' in first and 'data-blacksmith-series' not in second
+    assert '&#34;count&#34;: 7' in first and '/series/stored/2' in first
+    assert 'Harry \\&#34;HP\\&#34; Potter' in first           # quotes escaped inside the attribute
+    assert series_group.annotate_cards(out, {3: (2, 'x', 7)}, str) == out   # not added twice
+
+
+def test_stack_depth_is_capped():
+    assert series_group.MAX_LAYERS == 4
+    assert 'Math.min(info.count - 1, max)' in series_group._SCRIPT
