@@ -25,7 +25,7 @@ users), plus:
 - **A [Dracula](https://draculatheme.com) dark theme**, on by default.
 - **Several libraries, combined per user** (like Plex or Jellyfin). Each user picks which libraries they see,
   and every book shows which library it's from.
-- **Group series into one tile**: an optional stack of covers for each series, which opens the series.
+- **Group series into one tile**: optional fanned-out covers for each series, which open the series.
 - **Sort by series like calibre**: by series name, then book number, on the home page, author pages and search
   results.
 - **Stays current with official Calibre-Web.** A nightly job merges upstream changes, tests them and rebuilds
@@ -167,8 +167,8 @@ used there.
 
 ## Group series
 
-The stack button at the end of the sort buttons folds every series into a single tile: book 1's cover with one card
-peeking out behind it for each further book (up to four), the series name and how many books you can see in it. Tap the tile to open the
+The stack button at the end of the sort buttons folds every series into a single tile: the first three covers fanned
+out, a folder badge with the number of books you can see, and the series name. Tap the tile to open the
 series in order. With the title sort, a series tile is filed under its series name, not under book 1's title. Books without a series show as usual. It's off until you switch it on, and each person's choice is
 remembered. It applies to the home page and to author, publisher, tag, language and rating lists. If you can't see
 book 1 (it's in a library you've unticked, for example), the first book you can see stands in for it.

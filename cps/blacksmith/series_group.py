@@ -16,12 +16,12 @@
 #  You should have received a copy of the GNU General Public License
 #  along with this program. If not, see <http://www.gnu.org/licenses/>.
 
-""""Group series": one stacked tile per series on book lists, like a box set.
+""""Group series": one tile per series on book lists, with its first covers fanned out.
 
 With the toggle on (per user, off by default), book lists show only the first
 book of each series that the user can see, plus every book without a series.
-That first book's card is then drawn as a stack of covers with the series name
-and book count, and links to the series page.
+That first book's card then shows the series' first three covers fanned out, a
+folder badge with the book count, and the series name, and links to the series page.
 
 The grouping is a filter added to CalibreDB.common_filters for book-list
 requests, so paging and counts stay right. "First book" is decided among the
@@ -126,7 +126,8 @@ def install():
 
 
 def series_info(book_ids):
-    """{book id: (series id, series name, visible book count)} for series books among book_ids."""
+    """{book id: (series id, series name, visible book count, [ids of books 2 and 3])} for series
+    books among book_ids. Books 2 and 3 are the next visible books in series order (for the fan)."""
     from .. import calibre_db
     if not book_ids:
         return {}
@@ -143,7 +144,19 @@ def series_info(book_ids):
         .join(db.Series, db.Series.id == link.c.series)
         .join(counts, counts.c.series == link.c.series)
         .where(link.c.book.in_(list(book_ids)))).all()
-    return {r[0]: (r[1], r[2], r[3]) for r in rows}
+    info = {r[0]: [r[1], r[2], r[3], []] for r in rows}
+    series_ids = {v[0] for v in info.values() if v[2] > 1}
+    if series_ids:
+        nxt = calibre_db.session.execute(
+            select(first.c.series, first.c.id)
+            .where(first.c.series.in_(list(series_ids)), first.c.rn.between(2, FAN_SIZE))
+            .order_by(first.c.series, first.c.rn)).all()
+        by_series = {}
+        for sid, bid in nxt:
+            by_series.setdefault(sid, []).append(bid)
+        for v in info.values():
+            v[3] = by_series.get(v[0], [])
+    return {bid: tuple(v) for bid, v in info.items()}
 
 
 # --------------------------------------------------------------------------- page
@@ -151,43 +164,58 @@ def series_info(book_ids):
 _CARD_LINK = re.compile(r'<div class="cover[^"]*">\s*<a href="[^"]*?/book/(\d+)"')
 # opening tag of a book card, followed by its cover link
 _CARD = re.compile(r'(<div class="[^"]*\bbook\b[^"]*"[^>]*?)(>\s*<div class="cover[^"]*">\s*<a href="[^"]*?/book/(\d+)")')
-MAX_LAYERS = 4  # cards drawn behind the cover: one per extra book, up to this many
+FAN_SIZE = 3  # covers shown fanned out on a series tile
 
 _STYLE = """<style>
-.blacksmith-stack .cover{position:relative;overflow:visible}
-.blacksmith-stack .cover .img{border-radius:.375rem}
-.blacksmith-stack .meta .series{display:none}
-.blacksmith-stack .meta .blacksmith-count{font-size:.85rem;color:var(--dr-purple,#6f42c1)}
-.blacksmith-stack .meta .blacksmith-count::before{content:"\\f585";font-family:bootstrap-icons;margin-right:.3em}
+.container-fluid .book.blacksmith-fan .cover span.img{position:relative;display:block}
+.container-fluid .book.blacksmith-fan .cover span img.bs5-cover-image:not(.blacksmith-fan-layer){visibility:hidden}
+.container-fluid .book.blacksmith-fan .cover span img.blacksmith-fan-layer{position:absolute;margin:0;left:0;bottom:0;width:84%;height:88%;object-fit:cover;
+  border-radius:.375rem;box-shadow:0 3px 10px rgba(0,0,0,.45);transform-origin:left bottom;background:var(--dr-bg-dark,#ddd)}
+.container-fluid .book.blacksmith-fan .cover span img.blacksmith-fan-layer.l0{z-index:3}
+.container-fluid .book.blacksmith-fan .cover span img.blacksmith-fan-layer.l1{z-index:2;transform:translate(9%,-5%) rotate(4deg)}
+.container-fluid .book.blacksmith-fan .cover span img.blacksmith-fan-layer.l2{z-index:1;transform:translate(17%,-11%) rotate(8deg)}
+.blacksmith-fan .blacksmith-badge{position:absolute;z-index:4;right:calc(16% + 6px);bottom:6px;display:flex;align-items:center;gap:.3em;
+  padding:.15rem .55rem;border-radius:999px;font-size:.8rem;font-weight:600;line-height:1.4;
+  background:var(--dr-bg-darker,#212529);color:var(--dr-fg,#fff);border:1px solid var(--dr-purple,#6f42c1)}
+.blacksmith-fan .blacksmith-badge::before{content:"\\f3d7";font-family:bootstrap-icons;color:var(--dr-purple,#c9b6ff)}
+.blacksmith-fan .meta .series{display:none}
+.blacksmith-fan .meta .blacksmith-count{font-size:.85rem;color:var(--dr-comment,#6c757d)}
 </style>"""
 
 # Runs once per page and handles every card that has series data, including cards that
 # calibre-web's infinite scroll appends later (they carry their own data attribute).
 _SCRIPT = """<script>
 (function () {
-  var word = %s, max = %d, step = 6;
-  var colours = ['var(--dr-comment, #9aa0b4)', 'var(--dr-selection, #c6cad6)'];
-  function shadow(layers) {
-    var s = [];
-    for (var k = 1; k <= layers; k++) {
-      var o = k * step;
-      s.push(o + 'px ' + (-o) + 'px 0 0 ' + colours[(k - 1) %% 2]);
-      s.push(o + 'px ' + (-o) + 'px 0 1px var(--dr-bg, #fff)');
-    }
-    return s.join(', ');
+  var word = %s;
+  function layer(src, n, alt) {
+    var img = document.createElement('img');
+    img.className = 'blacksmith-fan-layer l' + n;
+    img.loading = 'lazy';
+    img.alt = alt;
+    img.src = src;
+    return img;
   }
-  function stack(card) {
-    if (card.classList.contains('blacksmith-stack')) return;
+  function fan(card) {
+    if (card.classList.contains('blacksmith-fan')) return;
     var info;
     try { info = JSON.parse(card.getAttribute('data-blacksmith-series')); } catch (e) { return; }
     if (!info || info.count < 2) return;
-    card.classList.add('blacksmith-stack');
+    card.classList.add('blacksmith-fan');
     card.querySelectorAll('a[href*="/book/' + info.book + '"]').forEach(function (link) {
       link.setAttribute('href', info.url);
       ['data-bs-toggle', 'data-bs-target', 'data-remote'].forEach(function (k) { link.removeAttribute(k); });
     });
-    var img = card.querySelector('.cover .img');
-    if (img) img.style.boxShadow = shadow(Math.min(info.count - 1, max));
+    var box = card.querySelector('.cover .img');
+    var front = box && box.querySelector('img');
+    if (box && front) {
+      box.appendChild(layer(front.currentSrc || front.src, 0, info.name));
+      (info.covers || []).forEach(function (src, i) { box.appendChild(layer(src, i + 1, '')); });
+      var badge = document.createElement('span');
+      badge.className = 'blacksmith-badge';
+      badge.textContent = info.count;
+      badge.title = info.count + ' ' + word;
+      box.appendChild(badge);
+    }
     var title = card.querySelector('.meta .title');
     if (title) { title.textContent = info.name; title.setAttribute('title', info.name); }
     var count = document.createElement('p');
@@ -198,8 +226,8 @@ _SCRIPT = """<script>
     else if (card.querySelector('.meta')) card.querySelector('.meta').appendChild(count);
   }
   function scan(root) {
-    if (root.matches && root.matches('[data-blacksmith-series]')) stack(root);
-    if (root.querySelectorAll) root.querySelectorAll('[data-blacksmith-series]').forEach(stack);
+    if (root.matches && root.matches('[data-blacksmith-series]')) fan(root);
+    if (root.querySelectorAll) root.querySelectorAll('[data-blacksmith-series]').forEach(fan);
   }
   function start() {
     scan(document);
@@ -212,14 +240,16 @@ _SCRIPT = """<script>
 </script>"""
 
 
-def annotate_cards(html, info, series_url):
+def annotate_cards(html, info, series_url, cover_url=lambda bid: "/cover/%d/md" % bid):
     """Put each series card's details on the card itself, so infinite scroll carries them along."""
     def repl(m):
         bid = int(m.group(3))
         if bid not in info or 'data-blacksmith-series=' in m.group(1):
             return m.group(0)
-        sid, name, n = info[bid]
-        data = json.dumps({"book": bid, "name": name, "count": n, "url": series_url(sid)})
+        sid, name, n = info[bid][:3]
+        more = info[bid][3] if len(info[bid]) > 3 else []
+        data = json.dumps({"book": bid, "name": name, "count": n, "url": series_url(sid),
+                           "covers": [cover_url(b) for b in more]})
         return '%s data-blacksmith-series="%s"%s' % (m.group(1), escape(data), m.group(2))
     return _CARD.sub(repl, html)
 
@@ -257,12 +287,14 @@ def after_request(response):
         if getattr(g, "blacksmith_grouped", False):
             info = series_info({int(i) for i in _CARD_LINK.findall(new)})
             if info:
-                new = annotate_cards(new, info, lambda sid: url_for("web.books_list", data="series",
-                                                                     sort_param="stored", book_id=sid))
+                new = annotate_cards(new, info,
+                                     lambda sid: url_for("web.books_list", data="series", sort_param="stored",
+                                                         book_id=sid),
+                                     lambda bid: url_for("web.get_cover", book_id=bid, resolution="md"))
             if "</body>" in new and "data-blacksmith-series-script" not in new:
                 new = new.replace("</head>", _STYLE + "</head>", 1)
                 new = new.replace("</body>", _SCRIPT.replace("<script>", "<script data-blacksmith-series-script>", 1)
-                                  % (json.dumps("books"), MAX_LAYERS) + "</body>", 1)
+                                  % json.dumps("books") + "</body>", 1)
         if new is not html:
             response.set_data(new)
     except Exception as ex:
