@@ -23,6 +23,7 @@
   working) and adds Bootstrap's dark mode plus dracula.css to every page.
 * Serves the Blacksmith logo in place of calibre-web's favicon / touch icons.
 * Multiple calibre libraries combined per user, see multilib.py / libraries_views.py.
+* "Group series" toggle: one stacked tile per series, see series_group.py.
 * Adds "sort by series" (like calibre) to book lists, see series_sort.py.
 * On first start, switches the instance to the Dracula theme and renames the
   default "Calibre-Web" title to "Calibre-Blacksmith". Done once only, so later
@@ -62,8 +63,9 @@ blacksmith = Blueprint("blacksmith", __name__, static_folder="static", static_ur
 
 
 def _register_routes():
-    from . import libraries_views
+    from . import libraries_views, series_group
     libraries_views.register(blacksmith)
+    series_group.register(blacksmith)
 
 
 _register_routes()
@@ -76,6 +78,9 @@ def _on_register(state):
     state.app.after_request(series_sort.after_request)
     from . import libraries_views
     libraries_views.start(state.app)
+    from . import series_group
+    series_group.install()  # after the library filter, so grouping sees each user's libraries
+    state.app.after_request(series_group.after_request)
 
 _first_run_checked = False
 
