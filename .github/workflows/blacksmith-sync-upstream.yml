@@ -1,13 +1,27 @@
 name: Blacksmith - sync with official Calibre-Web
 
-# Every night: merge janeczku/calibre-web master into this fork, run the plugboard
-# tests, push, and rebuild the Docker image. If the merge conflicts or the tests
-# fail, nothing is pushed and an issue is opened instead.
+# Update policy
+#   * Official Calibre-Web releases (tags like 0.6.28) are merged automatically, tested,
+#     pushed, and the Docker image is rebuilt. Day-to-day commits on Calibre-Web's
+#     development branch are NOT merged.
+#   * Between releases, commits that look like security fixes or calibre compatibility
+#     changes are listed in an issue ("Upstream fixes to review"). Pull any of them with
+#     "Run workflow" below, pasting their commit ids into "pick".
+#   * If a merge conflicts or a test fails, nothing is pushed and an issue is opened.
 
 on:
   schedule:
     - cron: '17 7 * * *'
   workflow_dispatch:
+    inputs:
+      pick:
+        description: "Upstream commits to pull in now (commit ids, separated by spaces)"
+        required: false
+        default: ""
+      ref:
+        description: "Or: an upstream release tag to merge (blank = latest release)"
+        required: false
+        default: ""
 
 permissions:
   contents: write
@@ -16,6 +30,10 @@ permissions:
 
 concurrency:
   group: sync-upstream
+
+env:
+  REVIEW_TITLE: "Upstream fixes to review"
+  FAIL_TITLE: "Upstream Calibre-Web sync needs attention"
 
 jobs:
   sync:
@@ -31,28 +49,59 @@ jobs:
         with:
           python-version: '3.12'
 
-      - id: merge
+      - name: Fetch official Calibre-Web
         run: |
           git config user.name  "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           # README.md etc. are ours (see .gitattributes); keep our side when both changed
           git config merge.ours.driver true
           git remote add upstream https://github.com/janeczku/calibre-web.git
-          git fetch --no-tags upstream master
-          if git merge-base --is-ancestor upstream/master HEAD; then
-            echo "Already up to date with upstream."
-            echo "updated=false" >> "$GITHUB_OUTPUT"
+          git fetch --no-tags upstream master 'refs/tags/*:refs/upstream-tags/*'
+
+      - id: merge
+        env:
+          PICK: ${{ github.event.inputs.pick }}
+          REF: ${{ github.event.inputs.ref }}
+        run: |
+          echo "updated=false" >> "$GITHUB_OUTPUT"
+          if [ -n "$PICK" ]; then
+            picked=0
+            for sha in $PICK; do
+              if git merge-base --is-ancestor "$sha" HEAD 2>/dev/null; then
+                echo "$sha is already included"; continue
+              fi
+              if ! git cherry-pick -x "$sha"; then
+                git diff --name-only --diff-filter=U > conflicts.txt
+                git cherry-pick --abort
+                echo "Couldn't apply $sha cleanly" > what.txt
+                exit 1
+              fi
+              picked=1
+            done
+            if [ "$picked" = 1 ]; then echo "updated=true" >> "$GITHUB_OUTPUT"; fi
             exit 0
           fi
-          if ! git merge --no-edit upstream/master -m "Merge upstream Calibre-Web $(git rev-parse --short upstream/master)"; then
+          if [ -n "$REF" ]; then
+            target="refs/upstream-tags/$REF"
+            git rev-parse -q --verify "$target" >/dev/null || target="upstream/$REF"
+          else
+            latest=$(git for-each-ref --format='%(refname:strip=2)' refs/upstream-tags \
+                     | grep -E '^[0-9]+(\.[0-9]+)+$' | sort -V | tail -1)
+            target="refs/upstream-tags/$latest"
+          fi
+          echo "Release target: $target"
+          if git merge-base --is-ancestor "$target" HEAD; then
+            echo "Already includes $target"; exit 0
+          fi
+          if ! git merge --no-edit "$target" -m "Merge Calibre-Web release ${target##*/}"; then
             git diff --name-only --diff-filter=U > conflicts.txt
             git merge --abort
-            echo "conflict=true" >> "$GITHUB_OUTPUT"
+            echo "Merging Calibre-Web ${target##*/} conflicted" > what.txt
             exit 1
           fi
           echo "updated=true" >> "$GITHUB_OUTPUT"
 
-      - name: Check the plugboard hook survived the merge
+      - name: Check Blacksmith's hooks survived
         if: steps.merge.outputs.updated == 'true'
         run: |
           grep -q 'apply_email_plugboard(self.book_id' cps/tasks/mail.py || {
@@ -71,24 +120,50 @@ jobs:
         if: steps.merge.outputs.updated == 'true'
         run: git push origin HEAD:master
 
+      - name: List security and calibre fixes waiting upstream
+        if: success()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python .github/scripts/blacksmith_upstream.py HEAD..upstream/master > flagged.md
+          number=$(gh issue list --state open --search "in:title \"$REVIEW_TITLE\"" --json number --jq '.[0].number')
+          if [ ! -s flagged.md ]; then
+            if [ -n "$number" ]; then
+              gh issue close "$number" --comment "Nothing left to review: these fixes are included now."
+            fi
+            exit 0
+          fi
+          {
+            echo "Calibre-Web has changes on its development branch that look like **security fixes** or **calibre compatibility** changes and aren't in Blacksmith yet. They'll arrive with the next official release anyway; pull any of them sooner if you want."
+            echo
+            cat flagged.md
+            echo
+            echo "**To pull some in now:** Actions → *Blacksmith - sync with official Calibre-Web* → *Run workflow*, and paste the commit ids (the code in backticks) into **pick**, separated by spaces. It's tested before anything is pushed, and the image is rebuilt."
+            echo
+            echo "_Updated $(date -u +'%Y-%m-%d %H:%M') UTC. Picked by keyword, so read the titles before pulling._"
+          } > body.md
+          if [ -n "$number" ]; then
+            gh issue edit "$number" --body-file body.md
+          else
+            gh issue create --title "$REVIEW_TITLE" --body-file body.md
+          fi
+
       - name: Open an issue on failure
         if: failure()
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          title="Upstream Calibre-Web sync needs attention"
-          if gh issue list --state open --search "in:title \"$title\"" --json number --jq '.[0].number' | grep -q .; then
+          if gh issue list --state open --search "in:title \"$FAIL_TITLE\"" --json number --jq '.[0].number' | grep -q .; then
             exit 0
           fi
           {
-            echo "The nightly merge of janeczku/calibre-web into this fork didn't go through, so nothing was pushed and your running image is unchanged."
+            echo "An update from Calibre-Web didn't go through, so nothing was pushed and your running image is unchanged."
             echo
-            if [ -s conflicts.txt ]; then echo "Merge conflicts in:"; sed 's/^/- `/; s/$/`/' conflicts.txt; echo; fi
+            if [ -s what.txt ]; then cat what.txt; echo; fi
+            if [ -s conflicts.txt ]; then echo "Conflicting files:"; sed 's/^/- `/; s/$/`/' conflicts.txt; echo; fi
             echo "Run log: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
-            echo
-            echo "To fix by hand: \`git fetch https://github.com/janeczku/calibre-web master && git merge FETCH_HEAD\`, resolve, push."
           } > body.md
-          gh issue create --title "$title" --body-file body.md
+          gh issue create --title "$FAIL_TITLE" --body-file body.md
 
   build:
     needs: sync

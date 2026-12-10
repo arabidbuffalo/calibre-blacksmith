@@ -189,8 +189,15 @@ follow the [Dracula specification](https://draculatheme.com/spec).
 
 ## How it stays up to date
 
-- Every night, **Blacksmith - sync with official Calibre-Web** merges
-  [janeczku/calibre-web](https://github.com/janeczku/calibre-web), runs the tests, pushes, and rebuilds the image.
+Blacksmith follows **official Calibre-Web releases**, not every change on Calibre-Web's development branch:
+
+- Every night, **Blacksmith - sync with official Calibre-Web** checks for a new Calibre-Web release (for example
+  0.6.28). If there is one, it merges it, runs the tests, pushes, and rebuilds the Docker image.
+- Between releases it looks for changes on Calibre-Web's development branch that seem to be **security fixes** or
+  **calibre compatibility** changes (for example a fix for a new calibre version). If it finds any, it keeps a
+  GitHub issue called *Upstream fixes to review* up to date with the list. To pull some in early, open Actions →
+  *Blacksmith - sync with official Calibre-Web* → *Run workflow* and paste their commit ids into **pick**. They're
+  tested and the image is rebuilt.
 - If a merge conflicts or a test fails, nothing is pushed and an issue is opened instead. Your running copy keeps
   working.
 - Blacksmith's code lives in its own files (`cps/blacksmith/`, `Dockerfile`, `docker/`,
