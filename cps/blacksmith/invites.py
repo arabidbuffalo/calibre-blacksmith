@@ -330,7 +330,7 @@ def join(token):
 
 _ADMIN_ANCHOR = re.compile(r'(<a class="btn btn-outline-secondary w-100" id="admin_new_user"[^>]*>.*?</a>\s*</div>)', re.S)
 _ADMIN_BUTTON = ('\n        <div class="col">\n          <a class="btn btn-outline-secondary w-100" id="blacksmith_invite" '
-                 'href="%s"><span class="bi bi-envelope-paper"></span> Invite Someone</a>\n        </div>')
+                 'href="%s"><span class="bi bi-envelope-paper me-2" aria-hidden="true"></span>Invite Someone</a>\n        </div>')
 
 
 def after_request(response):
