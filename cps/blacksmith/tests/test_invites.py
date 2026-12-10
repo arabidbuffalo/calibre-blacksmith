@@ -21,16 +21,16 @@ def store(monkeypatch, tmp_path):
 
 
 def test_create_find_use():
-    inv = invites.create('Mom', 7, invites.DEFAULT_ROLES, [1])
+    inv = invites.create('Reader', 7, invites.DEFAULT_ROLES, [1])
     assert len(inv['token']) >= 32
     found, reason = invites.find(inv['token'])
     assert found['id'] == inv['id'] and reason is None
     assert invites.find('nope') == (None, 'unknown')
     assert invites.find(None) == (None, 'unknown')
-    assert invites.mark_used(inv['token'], 'mom')
+    assert invites.mark_used(inv['token'], 'reader')
     assert invites.find(inv['token']) == (None, 'used')
     assert not invites.mark_used(inv['token'], 'someone-else')   # one use only
-    assert invites.load()[0]['used_by'] == 'mom'
+    assert invites.load()[0]['used_by'] == 'reader'
 
 
 def test_revoke_and_expiry(monkeypatch):
@@ -53,7 +53,7 @@ def test_admin_rights_never_granted():
 
 
 def test_store_is_private(store):
-    invites.create('Mom')
+    invites.create('Reader')
     assert oct(os.stat(store / 'invites.json').st_mode & 0o777) == '0o600'
 
 

@@ -65,7 +65,8 @@ blacksmith = Blueprint("blacksmith", __name__, static_folder="static", static_ur
 
 
 def _register_routes():
-    from . import invites, kindle_setup, libraries_views, series_group
+    from . import force_password, invites, kindle_setup, libraries_views, series_group
+    force_password.register(blacksmith)
     invites.register(blacksmith)
     libraries_views.register(blacksmith)
     series_group.register(blacksmith)
@@ -86,6 +87,9 @@ def _on_register(state):
     state.app.after_request(kindle_setup.after_request)
     from . import invites
     state.app.after_request(invites.after_request)
+    from . import force_password
+    state.app.before_request(force_password.before_request)
+    state.app.after_request(force_password.after_request)
     from . import reader_links
     state.app.after_request(reader_links.after_request)
     state.app.before_request(reader_links.recover_reader_frame)

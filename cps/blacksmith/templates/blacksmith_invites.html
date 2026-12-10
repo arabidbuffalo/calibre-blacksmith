@@ -53,8 +53,8 @@
     <form method="post" action="{{ url_for('blacksmith.invites') }}" id="invite_form">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <div class="mb-3">
-        <label class="form-label" for="invite_label">Who's it for? <span class="text-muted small">(just for you, optional)</span></label>
-        <input class="form-control" type="text" id="invite_label" name="label" maxlength="60" placeholder="Mom" style="max-width: 320px">
+        <label class="form-label" for="invite_label">Name or note <span class="text-muted small">(only you see this, optional)</span></label>
+        <input class="form-control" type="text" id="invite_label" name="label" maxlength="60" placeholder="e.g. a name, or where you sent it" style="max-width: 360px">
       </div>
 
       {% if libs|length > 1 %}

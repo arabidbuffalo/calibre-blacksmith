@@ -190,14 +190,21 @@ set up their Kindle sees a banner with the new address, a Copy button and **I've
 
 ## Invite links
 
-*Admin → Invite Someone* makes a one-time link. Choose who it's for (a note for yourself), which libraries they'll
-see, what they may do (download and send, read in the browser, make shelves, change their password) and how long
-the link works (1 to 30 days). Send the link by text or email; on phones and iPads there's a **Share** button.
+*Admin → Invite Someone* makes a one-time link. Add a name or note if you like (only you see it),
+then choose which libraries they'll see, what they may do (download and send, read in the browser, make shelves,
+change their password) and how long the link works (1 to 30 days). Send the link by text or email; on phones and iPads there's a **Share** button.
 
 The person opens it, picks a username and password, and lands in the Send to Kindle guide already signed in.
 Links work once, can be cancelled while unused, and never grant admin rights. Used, expired and cancelled
 links are listed under *Recent* for 30 days. Invites are stored in `/config/blacksmith/invites.json`.
 Invite links need the standard login (not LDAP).
+
+## Require a new password
+
+On *Admin → Add New User* or a user's edit page, tick **Ask for a new password next time they sign in** (for
+example after giving someone a temporary password). Until they choose a new one, every page takes them to a
+"Choose a new password" screen; the new password must differ from the old one and follow your password policy.
+Untick it to cancel. OPDS readers and Kobo sync keep working in the meantime.
 
 ## Theme
 
