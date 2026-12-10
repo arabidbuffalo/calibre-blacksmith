@@ -30,7 +30,10 @@ reader, tolerating differences in letter case and URL encoding, opens links to
 other websites in a new tab, and never lets the frame navigate to the server.
 """
 
-from flask import request
+import json
+import re
+
+from flask import make_response, request
 
 from .. import logger
 
@@ -91,7 +94,24 @@ SCRIPT = r"""<script data-blacksmith-reader-links>
       console.warn('Blacksmith: link target not in this book:', href);
     }
   }
+  // If a reading frame ends up on a server address anyway (anything epub.js didn't catch),
+  // notice from here (the frame is sandboxed, so nothing can run inside it) and open the
+  // chapter that address points at.
+  function watchFrame(iframe) {
+    if (!iframe || iframe.blacksmithWatched) return;
+    iframe.blacksmithWatched = true;
+    iframe.addEventListener('load', function () {
+      var loc;
+      try { loc = iframe.contentWindow.location; } catch (e) { return; }
+      if (!loc || loc.protocol === 'about:' || loc.protocol === 'blob:' || loc.protocol === 'data:') return;
+      if (loc.origin === window.location.origin && window.blacksmithReaderGo) {
+        window.blacksmithReaderGo(loc.pathname + loc.hash);
+      }
+    });
+  }
   function install(rendition) {
+    rendition.on('rendered', function (section, view) { watchFrame(view && view.iframe); });
+    try { rendition.manager.views.all().forEach(function (v) { watchFrame(v.iframe); }); } catch (e) {}
     rendition.hooks.content.register(function (contents) {
       var doc = contents.document;
       doc.addEventListener('click', function (ev) {
@@ -109,6 +129,18 @@ SCRIPT = r"""<script data-blacksmith-reader-links>
       }, true);
     });
   }
+  // Called by the server's recovery page if the reading frame was sent to the server anyway
+  window.blacksmithReaderGo = function (path) {
+    var r = window.reader && window.reader.rendition;
+    if (!r) return;
+    var hashAt = path.indexOf('#'), hash = hashAt >= 0 ? path.slice(hashAt) : '';
+    var section = findSection(r.book, hashAt >= 0 ? path.slice(0, hashAt) : path);
+    var here = r.location && r.location.start && r.location.start.cfi;
+    // the frame that left the book can't be reused: drop it so epub.js builds a fresh one
+    try { if (r.manager && r.manager.clear) r.manager.clear(); } catch (e) {}
+    if (section) r.display(section.href + hash).catch(function () { r.display(section.href); });
+    else r.display(here || undefined);
+  };
   (function wait(tries) {
     if (window.reader && window.reader.rendition && window.reader.rendition.hooks) { install(window.reader.rendition); return; }
     if (tries < 200) setTimeout(function () { wait(tries + 1); }, 50);
@@ -130,4 +162,51 @@ def after_request(response):
             response.set_data(html.replace("</body>", SCRIPT + "</body>", 1))
     except Exception as ex:
         log.debug("Reader link fix skipped: %s", ex)
+    return response
+
+
+# --------------------------------------------------------------------------- server-side safety net
+#
+# Whatever still sends the reading frame to the server (a link type nobody thought of, a
+# script in the book, a refresh tag), the request is a frame load whose referrer is the
+# reader page. Instead of a 404 page, answer with a tiny page that asks the reader to open
+# that path as a chapter (or to go back to where it was).
+
+_READER_REFERRER = re.compile(r"/read/\d+/(?:epub|kepub)\b", re.IGNORECASE)
+_RECOVERY = """<!DOCTYPE html><html><head><meta charset="utf-8"><title></title></head><body>
+<script>
+(function () {
+  var path = location.pathname + location.hash;
+  try {
+    if (window.parent && window.parent !== window && window.parent.blacksmithReaderGo) {
+      window.parent.blacksmithReaderGo(path);
+      return;
+    }
+  } catch (e) {}
+  document.body.textContent = %s;
+})();
+</script></body></html>"""
+
+
+def _is_reader_frame_request():
+    if request.method != "GET" or not _READER_REFERRER.search(request.referrer or ""):
+        return False
+    dest = request.headers.get("Sec-Fetch-Dest")
+    if dest:
+        return dest == "iframe"
+    # older browsers: an HTML page load that isn't one of calibre-web's own reader requests
+    if "text/html" not in (request.headers.get("Accept") or ""):
+        return False
+    return request.endpoint in (None, "web.books_list")
+
+
+def recover_reader_frame():
+    try:
+        if not _is_reader_frame_request():
+            return None
+    except Exception:
+        return None
+    log.info("Reader frame asked the server for %s; sending it back into the book", request.path)
+    response = make_response(_RECOVERY % json.dumps("This part of the book isn't available."))
+    response.headers["Cache-Control"] = "no-store"
     return response

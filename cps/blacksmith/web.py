@@ -81,6 +81,7 @@ def _on_register(state):
     libraries_views.start(state.app)
     from . import reader_links
     state.app.after_request(reader_links.after_request)
+    state.app.before_request(reader_links.recover_reader_frame)
     from . import series_group
     series_group.install()  # after the library filter, so grouping sees each user's libraries
     state.app.after_request(series_group.after_request)

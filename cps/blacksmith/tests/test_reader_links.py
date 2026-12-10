@@ -21,3 +21,16 @@ def test_script_handles_svg_and_area_links():
     assert "getAttributeNS(XLINK, 'href')" in s and "tag === 'area'" in s
     assert "addEventListener('click'" in s and ', true);' in s   # capture phase, before epub.js
     assert 'stopImmediatePropagation' in s
+
+
+def test_frames_that_leave_the_book_are_brought_back():
+    s = reader_links.SCRIPT
+    assert "rendition.on('rendered'" in s and "iframe.addEventListener('load'" in s
+    assert 'r.manager.clear()' in s            # the escaped frame can't be reused
+    assert 'window.blacksmithReaderGo' in s
+
+
+def test_reader_referrer_pattern():
+    assert reader_links._READER_REFERRER.search('https://books.example/read/123/epub')
+    assert reader_links._READER_REFERRER.search('https://books.example/read/7/kepub#epubcfi(/6/2)')
+    assert not reader_links._READER_REFERRER.search('https://books.example/book/123')
