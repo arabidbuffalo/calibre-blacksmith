@@ -58,7 +58,7 @@ SCRIPT = r"""<script data-blacksmith-reader-links>
     return p.replace(/^\/+/, '').toLowerCase();
   }
   function findSection(book, path) {
-    var want = norm(path), base = want.split('/').pop(), byName = null, found = null;
+    var want = norm(path).replace(/^(\.\.\/)+/, ''), base = want.split('/').pop(), byName = null, found = null;
     book.spine.each(function (item) {
       if (found) return;
       var candidates = [item.url || '', item.href || '', item.canonical || ''];
@@ -109,7 +109,40 @@ SCRIPT = r"""<script data-blacksmith-reader-links>
       }
     });
   }
+  // The reader's table of contents (sidebar) passes the book's TOC links straight to epub.js,
+  // but those are relative to the TOC file (often in its own folder: "../Text/ch1.xhtml"),
+  // so epub.js finds no chapter. Resolve them from the TOC file's location instead.
+  function tocBase(book) {
+    var pkg = book.packaging || book.package || {};
+    var dir = (book.path && book.path.directory) || '/';
+    var toc = pkg.navPath || pkg.ncxPath || '';
+    try { return new URL(toc, 'http://book' + (dir.charAt(0) === '/' ? dir : '/' + dir)).href; }
+    catch (e) { return 'http://book/'; }
+  }
+  function installToc(rendition) {
+    var toc = document.getElementById('tocView');
+    if (!toc) return;
+    toc.addEventListener('click', function (ev) {
+      var a = ev.target.closest && ev.target.closest('a.toc_link');
+      if (!a) return;
+      ev.preventDefault();
+      ev.stopImmediatePropagation();
+      var href = a.getAttribute('href') || '';
+      var hashAt = href.indexOf('#');
+      var path = hashAt >= 0 ? href.slice(0, hashAt) : href;
+      var hash = hashAt >= 0 ? href.slice(hashAt) : '';
+      var section = null;
+      try { section = findSection(rendition.book, new URL(path, tocBase(rendition.book)).pathname); } catch (e) {}
+      if (!section) section = findSection(rendition.book, path);
+      if (section) rendition.display(section.href + hash).catch(function () { rendition.display(section.href); });
+      else rendition.display(href);
+      var current = toc.querySelectorAll('.currentChapter');
+      for (var i = 0; i < current.length; i++) { current[i].classList.add('openChapter'); current[i].classList.remove('currentChapter'); }
+      if (a.parentNode) a.parentNode.classList.add('currentChapter');
+    }, true);
+  }
   function install(rendition) {
+    installToc(rendition);
     rendition.on('rendered', function (section, view) { watchFrame(view && view.iframe); });
     try { rendition.manager.views.all().forEach(function (v) { watchFrame(v.iframe); }); } catch (e) {}
     rendition.hooks.content.register(function (contents) {

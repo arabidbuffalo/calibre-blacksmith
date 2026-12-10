@@ -34,3 +34,16 @@ def test_reader_referrer_pattern():
     assert reader_links._READER_REFERRER.search('https://books.example/read/123/epub')
     assert reader_links._READER_REFERRER.search('https://books.example/read/7/kepub#epubcfi(/6/2)')
     assert not reader_links._READER_REFERRER.search('https://books.example/book/123')
+
+
+def test_sidebar_toc_links_resolved_from_toc_file():
+    s = reader_links.SCRIPT
+    assert "getElementById('tocView')" in s and "closest('a.toc_link')" in s
+    assert 'pkg.navPath || pkg.ncxPath' in s
+
+
+def test_reader_toc_markup_still_matches():
+    read = open(os.path.join(HERE, 'themes', 'standard', 'templates', 'read.html'), encoding='utf-8').read()
+    assert 'id="tocView"' in read
+    reader_js = open(os.path.join(HERE, 'static', 'js', 'libs', 'reader.min.js'), encoding='utf-8').read()
+    assert 'classList.add("toc_link")' in reader_js and 'c.find(".toc_link").on("click"' in reader_js
