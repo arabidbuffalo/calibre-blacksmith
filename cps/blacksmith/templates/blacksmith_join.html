@@ -1,0 +1,45 @@
+{% extends theme("layout.html") %}
+{% block body %}
+<div class="blacksmith-join mx-auto" style="max-width: 480px">
+  {% if not invite %}
+  <h2 class="mb-3">This link doesn't work</h2>
+  <div class="alert alert-warning" id="invite_problem">{{ reason }}</div>
+  {% elif not local_logins %}
+  <h2 class="mb-3">This link doesn't work</h2>
+  <div class="alert alert-warning">This library no longer uses invite links. Ask the person who sent it.</div>
+  {% elif signed_in %}
+  <h2 class="mb-3">You're already signed in</h2>
+  <p>You're signed in as <strong>{{ current_user.name }}</strong>. To make a new account with this invite, sign out first, then open the link again.</p>
+  <a class="btn btn-primary" href="{{ url_for('web.logout') }}">Sign out</a>
+  <a class="btn btn-default" href="{{ url_for('web.index') }}">Back to the library</a>
+  {% else %}
+  <h2 class="mb-1">You're invited to {{ instance }}</h2>
+  <p class="text-muted mb-4">Choose a username and password. Next, we'll help you send books to your Kindle.</p>
+  {% if error %}<div class="alert alert-danger" id="join_error">{{ error }}</div>{% endif %}
+  <form method="post" action="{{ url_for('blacksmith.join', token=token) }}" id="join_form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="mb-3">
+      <label class="form-label" for="join_name">Username</label>
+      <input class="form-control" type="text" id="join_name" name="name" value="{{ form.name }}" maxlength="64"
+             autocomplete="username" autocapitalize="none" required>
+      <div class="form-text">What you'll type to sign in.</div>
+    </div>
+    <div class="mb-3">
+      <label class="form-label" for="join_email">Your email address</label>
+      <input class="form-control" type="email" id="join_email" name="email" value="{{ form.email }}"
+             autocomplete="email" autocapitalize="none" required>
+      <div class="form-text">Your everyday email, not your Kindle's. Used if you forget your password.</div>
+    </div>
+    <div class="mb-3">
+      <label class="form-label" for="join_password">Password</label>
+      <input class="form-control" type="password" id="join_password" name="password" autocomplete="new-password" required>
+    </div>
+    <div class="mb-4">
+      <label class="form-label" for="join_password2">Password again</label>
+      <input class="form-control" type="password" id="join_password2" name="password2" autocomplete="new-password" required>
+    </div>
+    <button type="submit" class="btn btn-primary w-100" id="join_submit">Create my account</button>
+  </form>
+  {% endif %}
+</div>
+{% endblock %}

@@ -28,6 +28,8 @@ users), plus:
 - **Group series into one tile**: optional fanned-out covers for each series, which open the series.
 - **Sort by series like calibre**: by series name, then book number, on the home page, author pages and search
   results.
+- **Invite links and a guided Send to Kindle setup**: send someone a one-time link; they pick a password and
+  are walked through connecting their Kindle. If your sending address changes, they're told to approve the new one.
 - **Stays current with official Calibre-Web.** A nightly job merges upstream changes, tests them and rebuilds
   the Docker image.
 
@@ -179,7 +181,23 @@ Anyone without a Kindle address gets a banner on their home page and a **Set up 
 pages (calibre-web otherwise hides the Send button completely). The guide walks through finding the Kindle's
 address, approving this library's sending address at Amazon (shown with a Copy button), and saving the address.
 Once it's saved, the banner and the setup button disappear and the normal **Send to eReader** button shows.
-"Not now" hides the banner. The guide stays at `/blacksmith/kindle-setup`.
+"Not now" hides the banner. The guide stays at `/blacksmith/kindle-setup`. Once a Kindle address is saved,
+**Send me a test book** mails a one-page "Welcome" book, so people can check that Amazon accepts it.
+
+The address people are asked to approve is always the *From* address in *Admin → Edit Email Server Settings*
+(or the Gmail account, if you connected Gmail). Nothing is built in. If you change it, everyone who already
+set up their Kindle sees a banner with the new address, a Copy button and **I've added it**, until they confirm.
+
+## Invite links
+
+*Admin → Invite Someone* makes a one-time link. Choose who it's for (a note for yourself), which libraries they'll
+see, what they may do (download and send, read in the browser, make shelves, change their password) and how long
+the link works (1 to 30 days). Send the link by text or email; on phones and iPads there's a **Share** button.
+
+The person opens it, picks a username and password, and lands in the Send to Kindle guide already signed in.
+Links work once, can be cancelled while unused, and never grant admin rights. Used, expired and cancelled
+links are listed under *Recent* for 30 days. Invites are stored in `/config/blacksmith/invites.json`.
+Invite links need the standard login (not LDAP).
 
 ## Theme
 

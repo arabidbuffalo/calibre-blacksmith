@@ -1,0 +1,139 @@
+{% extends theme("layout.html") %}
+{% block body %}
+<div class="container-fluid px-0 blacksmith-invites" style="max-width: 820px">
+  <h2 class="mb-1">Invite someone</h2>
+  <p class="text-muted mb-4">Make a link, send it by text or email. They choose a username and password, then the
+    site walks them through setting up Send to Kindle. Each link works once.</p>
+
+  {% if not local_logins %}
+  <div class="alert alert-warning">Invite links only work with the standard login. This server signs people in another
+    way (LDAP or similar), so add people there instead.</div>
+  {% else %}
+
+  {% if not mail_ready %}
+  <div class="alert alert-warning">Email sending isn't set up yet, so invited people won't be able to send books to their
+    Kindle until it is. <a href="{{ url_for('admin.edit_mailsettings') }}">Set up email</a></div>
+  {% elif sender %}
+  <p class="small text-muted">Invited people will be asked to approve <strong>{{ sender }}</strong> at Amazon. That's
+    the From address in <a href="{{ url_for('admin.edit_mailsettings') }}">Email Server Settings</a>.</p>
+  {% endif %}
+
+  {% if active %}
+  <section class="mb-5">
+    <h3 class="h5 mb-3">Waiting to be used</h3>
+    {% for inv in active %}
+    <div class="card mb-3{% if inv.id == new_id %} border-primary{% endif %}" id="invite-{{ inv.id }}">
+      <div class="card-body">
+        <div class="d-flex flex-wrap justify-content-between gap-2 mb-2">
+          <strong>{{ inv.label or "Invite" }}</strong>
+          <span class="small text-muted">Expires {{ inv.expires_text }}</span>
+        </div>
+        <div class="input-group mb-2">
+          <input class="form-control blacksmith-invite-link" type="text" readonly value="{{ inv.link }}"
+                 data-path="{{ inv.path }}" aria-label="Invite link">
+          <button class="btn btn-default blacksmith-copy" type="button">Copy</button>
+          <button class="btn btn-default blacksmith-share d-none" type="button" data-label="{{ inv.label }}">Share</button>
+        </div>
+        <div class="small text-muted mb-2">
+          {% if libs|length > 1 %}Sees: {{ inv.libraries|join(", ") }}<br>{% endif %}
+          Can: {{ inv.perms|join(" · ") or "browse only" }}
+        </div>
+        <form method="post" action="{{ url_for('blacksmith.invites_revoke', invite_id=inv.id) }}" class="d-inline">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="btn btn-outline-danger btn-sm">Cancel this invite</button>
+        </form>
+      </div>
+    </div>
+    {% endfor %}
+  </section>
+  {% endif %}
+
+  <section class="mb-5">
+    <h3 class="h5 mb-3">New invite</h3>
+    <form method="post" action="{{ url_for('blacksmith.invites') }}" id="invite_form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="mb-3">
+        <label class="form-label" for="invite_label">Who's it for? <span class="text-muted small">(just for you, optional)</span></label>
+        <input class="form-control" type="text" id="invite_label" name="label" maxlength="60" placeholder="Mom" style="max-width: 320px">
+      </div>
+
+      {% if libs|length > 1 %}
+      <fieldset class="mb-3">
+        <legend class="form-label fs-6">Libraries they'll see <span class="text-muted small">(they can change this later)</span></legend>
+        {% for lib in libs %}
+        <div class="form-check">
+          <input class="form-check-input" type="checkbox" name="library" value="{{ lib.key }}" id="inv_lib_{{ lib.key }}" checked>
+          <label class="form-check-label" for="inv_lib_{{ lib.key }}">{{ lib.name }}</label>
+        </div>
+        {% endfor %}
+      </fieldset>
+      {% endif %}
+
+      <fieldset class="mb-3">
+        <legend class="form-label fs-6">They can</legend>
+        {% for key, flag, text in permissions %}
+        <div class="form-check">
+          <input class="form-check-input" type="checkbox" name="perm_{{ key }}" id="perm_{{ key }}" value="1" checked>
+          <label class="form-check-label" for="perm_{{ key }}">{{ text }}</label>
+        </div>
+        {% endfor %}
+      </fieldset>
+
+      <div class="mb-4">
+        <label class="form-label" for="invite_days">Link works for</label>
+        <select class="form-select" id="invite_days" name="days" style="max-width: 200px">
+          {% for d in expiry_choices %}
+          <option value="{{ d }}"{% if d == default_days %} selected{% endif %}>{{ d }} day{% if d != 1 %}s{% endif %}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <button type="submit" class="btn btn-primary" id="create_invite">Create invite link</button>
+    </form>
+  </section>
+
+  {% if finished %}
+  <section class="mb-5">
+    <h3 class="h5 mb-2">Recent</h3>
+    <ul class="list-group">
+      {% for inv in finished %}
+      <li class="list-group-item d-flex flex-wrap justify-content-between gap-2">
+        <span>{{ inv.label or "Invite" }}</span>
+        <span class="small text-muted">
+          {% if inv.state == "used" %}Joined as <strong>{{ inv.used_by }}</strong> on {{ inv.used_text }}
+          {% elif inv.state == "revoked" %}Cancelled
+          {% else %}Expired{% endif %}
+        </span>
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+  {% endif %}
+</div>
+<script>
+(function () {
+  document.querySelectorAll('.blacksmith-invite-link').forEach(function (field) {
+    // the browser knows the address people actually use (proxy, https), so build the link from it
+    if (field.dataset.path) { field.value = window.location.origin + field.dataset.path; }
+    var group = field.parentNode;
+    group.querySelector('.blacksmith-copy').addEventListener('click', function () {
+      var btn = this;
+      field.select();
+      (navigator.clipboard ? navigator.clipboard.writeText(field.value) : Promise.reject()).catch(function () {
+        document.execCommand('copy');
+      });
+      btn.textContent = 'Copied';
+      setTimeout(function () { btn.textContent = 'Copy'; }, 2000);
+    });
+    var share = group.querySelector('.blacksmith-share');
+    if (navigator.share) {
+      share.classList.remove('d-none');
+      share.addEventListener('click', function () {
+        navigator.share({title: document.title, text: "Here's your invite to my book library:", url: field.value})
+          .catch(function () {});
+      });
+    }
+  });
+})();
+</script>
+{% endblock %}
