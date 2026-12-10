@@ -329,3 +329,4 @@ hr, .book-meta hr, .container-fluid hr { border-color: var(--dr-selection) !impo
 }
 .ts-dropdown .active, .ts-dropdown .option:hover { background: var(--dr-selection) !important; color: var(--dr-fg) !important; }
 input[type="checkbox"], input[type="radio"], progress, input[type="range"] { accent-color: var(--dr-purple); }
+.alert a.btn, .alert a.btn:hover { text-decoration: none; }

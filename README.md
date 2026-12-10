@@ -173,6 +173,14 @@ series in order. With the title sort, a series tile is filed under its series na
 remembered. It applies to the home page and to author, publisher, tag, language and rating lists. If you can't see
 book 1 (it's in a library you've unticked, for example), the first book you can see stands in for it.
 
+## Guided Send to Kindle setup
+
+Anyone without a Kindle address gets a banner on their home page and a **Set up Send to Kindle** button on book
+pages (calibre-web otherwise hides the Send button completely). The guide walks through finding the Kindle's
+address, approving this library's sending address at Amazon (shown with a Copy button), and saving the address.
+Once it's saved, the banner and the setup button disappear and the normal **Send to eReader** button shows.
+"Not now" hides the banner. The guide stays at `/blacksmith/kindle-setup`.
+
 ## Theme
 
 The Dracula theme is selected automatically on first start. To switch, go to *Admin → Edit UI Configuration →

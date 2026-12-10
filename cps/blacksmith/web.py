@@ -23,6 +23,7 @@
   working) and adds Bootstrap's dark mode plus dracula.css to every page.
 * Serves the Blacksmith logo in place of calibre-web's favicon / touch icons.
 * Multiple calibre libraries combined per user, see multilib.py / libraries_views.py.
+* Guided "Set up Send to Kindle" for new users, see kindle_setup.py.
 * Keeps every kind of link inside EPUBs in the web reader, see reader_links.py.
 * "Group series" toggle: one stacked tile per series, see series_group.py.
 * Adds "sort by series" (like calibre) to book lists, see series_sort.py.
@@ -64,9 +65,10 @@ blacksmith = Blueprint("blacksmith", __name__, static_folder="static", static_ur
 
 
 def _register_routes():
-    from . import libraries_views, series_group
+    from . import kindle_setup, libraries_views, series_group
     libraries_views.register(blacksmith)
     series_group.register(blacksmith)
+    kindle_setup.register(blacksmith)
 
 
 _register_routes()
@@ -79,6 +81,8 @@ def _on_register(state):
     state.app.after_request(series_sort.after_request)
     from . import libraries_views
     libraries_views.start(state.app)
+    from . import kindle_setup
+    state.app.after_request(kindle_setup.after_request)
     from . import reader_links
     state.app.after_request(reader_links.after_request)
     state.app.before_request(reader_links.recover_reader_frame)

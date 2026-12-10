@@ -1,0 +1,77 @@
+{% extends theme("layout.html") %}
+{% block body %}
+<div class="blacksmith-kindle-setup" style="max-width: 760px">
+  <h2 class="mb-1">Set up Send to Kindle</h2>
+  <p class="text-muted mb-4">Three steps, about two minutes. You only do this once.</p>
+
+  {% if not mail_ready %}
+  <div class="alert alert-warning">
+    {% if current_user.role_admin() %}
+      Sending isn't set up on this server yet. Add an email account under <a href="{{ url_for('admin.edit_mailsettings') }}">Admin → Edit Email Server Settings</a> first.
+    {% else %}
+      Sending isn't switched on for this library yet. You can still save your Kindle address now; it will work as soon as it's ready.
+    {% endif %}
+  </div>
+  {% endif %}
+
+  <ol class="list-unstyled">
+    <li class="card mb-3">
+      <div class="card-body">
+        <h3 class="h5"><span class="badge bg-primary rounded-pill me-2">1</span>Find your Kindle's email address</h3>
+        <p>Every Kindle has its own email address. It ends in <strong>@kindle.com</strong>.</p>
+        <ul class="mb-0">
+          <li><strong>On your Kindle:</strong> open <em>Settings</em>, then <em>Your Account</em>. It's listed as <em>Send-to-Kindle Email</em>.</li>
+          <li><strong>In the Kindle app on a phone:</strong> tap <em>More</em>, then <em>Settings</em>.</li>
+          <li><strong>On Amazon's website:</strong> go to <a href="https://www.amazon.com/mycd" target="_blank" rel="noopener">Manage Your Content and Devices</a>, choose the <em>Preferences</em> tab, then open <em>Personal Document Settings</em>.</li>
+        </ul>
+      </div>
+    </li>
+
+    <li class="card mb-3">
+      <div class="card-body">
+        <h3 class="h5"><span class="badge bg-primary rounded-pill me-2">2</span>Let this library send to your Kindle</h3>
+        <p>Amazon only accepts books from addresses you've approved. On the same <em>Personal Document Settings</em> page,
+          find <em>Approved Personal Document Email List</em>, choose <em>Add a new approved e-mail address</em>, and enter:</p>
+        {% if sender %}
+        <div class="input-group mb-2" style="max-width: 460px">
+          <input class="form-control" type="text" id="sender_address" value="{{ sender }}" readonly aria-label="Address to approve">
+          <button class="btn btn-default" type="button" id="copy_sender"
+                  onclick="var f=document.getElementById('sender_address');f.select();(navigator.clipboard?navigator.clipboard.writeText(f.value):Promise.reject()).catch(function(){document.execCommand('copy')});this.textContent='Copied';">Copy</button>
+        </div>
+        {% else %}
+        <p class="text-muted">(The sending address will appear here once the library's email is set up.)</p>
+        {% endif %}
+        <p class="small text-muted mb-0">If you skip this, Amazon quietly ignores the books.</p>
+      </div>
+    </li>
+
+    <li class="card mb-3">
+      <div class="card-body">
+        <h3 class="h5"><span class="badge bg-primary rounded-pill me-2">3</span>Save your Kindle's address here</h3>
+        <form method="post" action="{{ url_for('blacksmith.kindle_setup') }}" class="row g-2 align-items-start">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="col-sm-8">
+            <input class="form-control{% if error %} is-invalid{% endif %}" type="email" name="kindle_mail" id="kindle_mail"
+                   value="{{ entered }}" placeholder="yourname_ab12@kindle.com" autocomplete="off" autocapitalize="none" required>
+            {% if error %}<div class="invalid-feedback">{{ error }}</div>{% endif %}
+          </div>
+          <div class="col-sm-4">
+            <button type="submit" class="btn btn-primary w-100" id="save_kindle">{% if current %}Update{% else %}Save{% endif %}</button>
+          </div>
+        </form>
+        {% if current and not looks_like_kindle %}
+        <p class="small text-warning mt-2 mb-0">That address doesn't end in @kindle.com. That's fine for other eReaders; for a Kindle, double-check step 1.</p>
+        {% endif %}
+      </div>
+    </li>
+  </ol>
+
+  {% if done %}
+  <div class="alert alert-success" id="kindle_setup_done">
+    <strong>You're all set.</strong> Open any book and tap <strong>Send to eReader</strong>. It usually shows up on your Kindle within a few minutes.
+    <div class="mt-2"><a class="btn btn-primary btn-sm" href="{{ url_for('web.index') }}">Find a book</a></div>
+  </div>
+  <p class="small text-muted">Nothing arrived after 10 minutes? Check that the address in step 2 is approved exactly as shown, and look for an email from Amazon about the document.</p>
+  {% endif %}
+</div>
+{% endblock %}
